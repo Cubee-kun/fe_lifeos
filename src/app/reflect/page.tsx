@@ -57,9 +57,7 @@ function Reflect2026Content() {
   const personalPartnerA = useMemo(
     () =>
       filtered.filter(
-        (r) =>
-          r.scope === "personal" &&
-          (r.author_role === "partner_a" || r.user_id === "partner-a-uuid")
+        (r) => r.scope === "personal" && r.author_role === "partner_a"
       ),
     [filtered]
   );
@@ -67,9 +65,7 @@ function Reflect2026Content() {
   const personalPartnerB = useMemo(
     () =>
       filtered.filter(
-        (r) =>
-          r.scope === "personal" &&
-          (r.author_role === "partner_b" || r.user_id === "partner-b-uuid")
+        (r) => r.scope === "personal" && r.author_role === "partner_b"
       ),
     [filtered]
   );

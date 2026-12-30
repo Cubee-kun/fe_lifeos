@@ -36,19 +36,7 @@ import {
   isEmailWhitelisted,
   isSupabaseConfigured,
 } from "@/lib/supabase";
-import {
-  DEMO_PROFILES,
-  INITIAL_CALENDAR_EVENTS,
-  INITIAL_GOALS_2027,
-  INITIAL_REFLECTIONS_2026,
-} from "@/lib/seedData";
 import { applyThemeToDocument, normalizeHex } from "@/lib/themeUtils";
-
-const STORAGE_KEY_PROFILES = "lifeos_dream2027_profiles_v2";
-const STORAGE_KEY_ACTIVE_ROLE = "lifeos_dream2027_active_role_v2";
-const STORAGE_KEY_GOALS = "lifeos_dream2027_goals_v2";
-const STORAGE_KEY_REFLECTIONS = "lifeos_dream2027_reflections_v2";
-const STORAGE_KEY_EVENTS = "lifeos_dream2027_events_v2";
 
 export type QuickScopeFilter = "all" | GoalScope;
 
@@ -61,8 +49,6 @@ interface LifeOsContextValue {
   currentUser: UserProfile | null;
   partnerProfile: UserProfile | null;
   signInWithGoogle: () => Promise<void>;
-  signInDemo: (role: PartnerRole) => void;
-  switchDemoPartner: (role: PartnerRole) => void;
   signOut: () => Promise<void>;
 
   // Theme
@@ -126,36 +112,12 @@ interface LifeOsContextValue {
 
 const LifeOsContext = createContext<LifeOsContextValue | null>(null);
 
-function readLocal<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeLocal<T>(key: string, value: T): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Abaikan quota error localStorage
-  }
-}
-
 export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [demoProfiles, setDemoProfiles] = useState<
-    Record<PartnerRole, UserProfile>
-  >(DEMO_PROFILES);
-  const [activeRole, setActiveRole] = useState<PartnerRole | null>(null);
-  const [supabaseUser, setSupabaseUser] = useState<UserProfile | null>(null);
-  const [supabasePartner, setSupabasePartner] = useState<UserProfile | null>(
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [partnerProfile, setPartnerProfile] = useState<UserProfile | null>(
     null
   );
 
@@ -179,18 +141,6 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   const [isQuickGoalOpen, setIsQuickGoalOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
-  const currentUser = isSupabaseConfigured
-    ? supabaseUser
-    : activeRole
-      ? demoProfiles[activeRole]
-      : null;
-
-  const partnerProfile = isSupabaseConfigured
-    ? supabasePartner
-    : activeRole
-      ? demoProfiles[activeRole === "partner_a" ? "partner_b" : "partner_a"]
-      : null;
-
   const isAuthenticated = Boolean(currentUser);
 
   // Sync dynamic CSS variables whenever user theme preferences change
@@ -209,7 +159,6 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", listener);
   }, [currentUser?.theme_mode, currentUser?.accent_color]);
 
-  // Load initial state (Supabase or Local Demo Storage)
   const loadSupabaseData = useCallback(async () => {
     const sb = getSupabaseClient();
     if (!sb) return;
@@ -333,41 +282,14 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
 
     async function init() {
-      if (!isSupabaseConfigured) {
-        const storedProfiles = readLocal<Record<PartnerRole, UserProfile>>(
-          STORAGE_KEY_PROFILES,
-          DEMO_PROFILES
-        );
-        const storedRole = readLocal<PartnerRole | null>(
-          STORAGE_KEY_ACTIVE_ROLE,
-          null
-        );
-        const storedGoals = readLocal<Goal[]>(
-          STORAGE_KEY_GOALS,
-          INITIAL_GOALS_2027
-        );
-        const storedReflections = readLocal<Reflection2026[]>(
-          STORAGE_KEY_REFLECTIONS,
-          INITIAL_REFLECTIONS_2026
-        );
-        const storedEvents = readLocal<CalendarEvent[]>(
-          STORAGE_KEY_EVENTS,
-          INITIAL_CALENDAR_EVENTS
-        );
-
-        if (!mounted) return;
-        setDemoProfiles(storedProfiles);
-        setActiveRole(storedRole);
-        setGoals(storedGoals);
-        setReflections(storedReflections);
-        setEvents(storedEvents);
-        setIsLoading(false);
-        return;
-      }
-
       const sb = getSupabaseClient();
       if (!sb) {
-        if (mounted) setIsLoading(false);
+        if (mounted) {
+          setAuthError(
+            "Environment variable Supabase (NEXT_PUBLIC_SUPABASE_URL & NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) belum dikonfigurasi."
+          );
+          setIsLoading(false);
+        }
         return;
       }
 
@@ -388,7 +310,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
 
         if (!session?.user) {
           if (mounted) {
-            setSupabaseUser(null);
+            setCurrentUser(null);
+            setPartnerProfile(null);
             setIsLoading(false);
           }
           return;
@@ -401,7 +324,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             setAuthError(
               `Email "${email}" tidak terdaftar dalam whitelist pasangan LifeOS DREAM 2027.`
             );
-            setSupabaseUser(null);
+            setCurrentUser(null);
+            setPartnerProfile(null);
             setIsLoading(false);
           }
           return;
@@ -453,8 +377,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           .limit(1);
 
         if (!mounted) return;
-        setSupabaseUser(profile);
-        setSupabasePartner(
+        setCurrentUser(profile);
+        setPartnerProfile(
           (otherProfiles?.[0] as UserProfile | undefined) ?? null
         );
         setAuthError(null);
@@ -491,7 +415,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) {
       setAuthError(
-        "Supabase belum dikonfigurasi di .env.local. Gunakan tombol Mode Demo di bawah untuk mencoba langsung, atau isi kredensial Supabase kamu."
+        "Supabase belum dikonfigurasi. Pastikan Environment Variables sudah diisi di Netlify / .env.local."
       );
       return;
     }
@@ -530,18 +454,6 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const signInDemo = useCallback((role: PartnerRole) => {
-    setAuthError(null);
-    setActiveRole(role);
-    writeLocal(STORAGE_KEY_ACTIVE_ROLE, role);
-  }, []);
-
-  const switchDemoPartner = useCallback((role: PartnerRole) => {
-    if (isSupabaseConfigured) return;
-    setActiveRole(role);
-    writeLocal(STORAGE_KEY_ACTIVE_ROLE, role);
-  }, []);
-
   const signOut = useCallback(async () => {
     clearGoogleProviderToken();
     setGoogleCalendars([]);
@@ -549,15 +461,10 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     setGoogleSyncStatus("idle");
     setGoogleSyncError(null);
     setGoogleLastSyncedAt(null);
-    if (isSupabaseConfigured) {
-      const sb = getSupabaseClient();
-      if (sb) await sb.auth.signOut();
-      setSupabaseUser(null);
-      setSupabasePartner(null);
-    } else {
-      setActiveRole(null);
-      writeLocal(STORAGE_KEY_ACTIVE_ROLE, null);
-    }
+    const sb = getSupabaseClient();
+    if (sb) await sb.auth.signOut();
+    setCurrentUser(null);
+    setPartnerProfile(null);
   }, []);
 
   // --- Theme & Profile Preferences ---
@@ -580,29 +487,20 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           : {}),
       };
 
-      if (isSupabaseConfigured) {
-        setSupabaseUser(updated);
-        const sb = getSupabaseClient();
-        if (sb) {
-          await sb
-            .from("profiles")
-            .update({
-              theme_mode: updated.theme_mode,
-              accent_color: updated.accent_color,
-              display_name: updated.display_name,
-            })
-            .eq("id", updated.id);
-        }
-      } else {
-        const nextProfiles = {
-          ...demoProfiles,
-          [updated.role]: updated,
-        };
-        setDemoProfiles(nextProfiles);
-        writeLocal(STORAGE_KEY_PROFILES, nextProfiles);
+      setCurrentUser(updated);
+      const sb = getSupabaseClient();
+      if (sb) {
+        await sb
+          .from("profiles")
+          .update({
+            theme_mode: updated.theme_mode,
+            accent_color: updated.accent_color,
+            display_name: updated.display_name,
+          })
+          .eq("id", updated.id);
       }
     },
-    [currentUser, demoProfiles]
+    [currentUser]
   );
 
   // --- CRUD Goals (Optimistic UI) ---
@@ -628,26 +526,20 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      setGoals((prev) => {
-        const next = [newGoal, ...prev];
-        if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_GOALS, next);
-        return next;
-      });
+      setGoals((prev) => [newGoal, ...prev]);
 
-      if (isSupabaseConfigured) {
-        const sb = getSupabaseClient();
-        if (sb) {
-          const { data } = await sb
-            .from("goals")
-            .insert(newGoal)
-            .select()
-            .single();
-          if (data) {
-            setGoals((prev) =>
-              prev.map((g) => (g.id === newGoal.id ? (data as Goal) : g))
-            );
-            return data as Goal;
-          }
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { data } = await sb
+          .from("goals")
+          .insert(newGoal)
+          .select()
+          .single();
+        if (data) {
+          setGoals((prev) =>
+            prev.map((g) => (g.id === newGoal.id ? (data as Goal) : g))
+          );
+          return data as Goal;
         }
       }
       return newGoal;
@@ -656,17 +548,13 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateGoal = useCallback(async (id: string, updates: Partial<Goal>) => {
-    setGoals((prev) => {
-      const next = prev.map((g) => (g.id === id ? { ...g, ...updates } : g));
-      if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_GOALS, next);
-      return next;
-    });
+    setGoals((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, ...updates } : g))
+    );
 
-    if (isSupabaseConfigured) {
-      const sb = getSupabaseClient();
-      if (sb) {
-        await sb.from("goals").update(updates).eq("id", id);
-      }
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.from("goals").update(updates).eq("id", id);
     }
   }, []);
 
@@ -680,17 +568,11 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteGoal = useCallback(async (id: string) => {
-    setGoals((prev) => {
-      const next = prev.filter((g) => g.id !== id);
-      if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_GOALS, next);
-      return next;
-    });
+    setGoals((prev) => prev.filter((g) => g.id !== id));
 
-    if (isSupabaseConfigured) {
-      const sb = getSupabaseClient();
-      if (sb) {
-        await sb.from("goals").delete().eq("id", id);
-      }
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.from("goals").delete().eq("id", id);
     }
   }, []);
 
@@ -713,24 +595,18 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         updated_at: new Date().toISOString(),
       };
 
-      setReflections((prev) => {
-        const next = [newRef, ...prev];
-        if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_REFLECTIONS, next);
-        return next;
-      });
+      setReflections((prev) => [newRef, ...prev]);
 
-      if (isSupabaseConfigured) {
-        const sb = getSupabaseClient();
-        if (sb) {
-          await sb.from("reflections_2026").insert({
-            id: newRef.id,
-            user_id: newRef.user_id,
-            scope: newRef.scope,
-            category: newRef.category,
-            content: newRef.content,
-            updated_at: newRef.updated_at,
-          });
-        }
+      const sb = getSupabaseClient();
+      if (sb) {
+        await sb.from("reflections_2026").insert({
+          id: newRef.id,
+          user_id: newRef.user_id,
+          scope: newRef.scope,
+          category: newRef.category,
+          content: newRef.content,
+          updated_at: newRef.updated_at,
+        });
       }
     },
     [currentUser]
@@ -742,39 +618,29 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       updates: Partial<Pick<Reflection2026, "content" | "category" | "scope">>
     ) => {
       const timestamp = new Date().toISOString();
-      setReflections((prev) => {
-        const next = prev.map((r) =>
+      setReflections((prev) =>
+        prev.map((r) =>
           r.id === id ? { ...r, ...updates, updated_at: timestamp } : r
-        );
-        if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_REFLECTIONS, next);
-        return next;
-      });
+        )
+      );
 
-      if (isSupabaseConfigured) {
-        const sb = getSupabaseClient();
-        if (sb) {
-          await sb
-            .from("reflections_2026")
-            .update({ ...updates, updated_at: timestamp })
-            .eq("id", id);
-        }
+      const sb = getSupabaseClient();
+      if (sb) {
+        await sb
+          .from("reflections_2026")
+          .update({ ...updates, updated_at: timestamp })
+          .eq("id", id);
       }
     },
     []
   );
 
   const deleteReflection = useCallback(async (id: string) => {
-    setReflections((prev) => {
-      const next = prev.filter((r) => r.id !== id);
-      if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_REFLECTIONS, next);
-      return next;
-    });
+    setReflections((prev) => prev.filter((r) => r.id !== id));
 
-    if (isSupabaseConfigured) {
-      const sb = getSupabaseClient();
-      if (sb) {
-        await sb.from("reflections_2026").delete().eq("id", id);
-      }
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.from("reflections_2026").delete().eq("id", id);
     }
   }, []);
 
@@ -790,20 +656,16 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             : `evt-${Date.now()}`,
       };
 
-      setEvents((prev) => {
-        const next = [...prev, newEvt].sort(
+      setEvents((prev) =>
+        [...prev, newEvt].sort(
           (a, b) =>
             new Date(a.event_date).getTime() - new Date(b.event_date).getTime()
-        );
-        if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_EVENTS, next);
-        return next;
-      });
+        )
+      );
 
-      if (isSupabaseConfigured) {
-        const sb = getSupabaseClient();
-        if (sb) {
-          await sb.from("calendar_events").insert(newEvt);
-        }
+      const sb = getSupabaseClient();
+      if (sb) {
+        await sb.from("calendar_events").insert(newEvt);
       }
 
       return newEvt;
@@ -813,40 +675,30 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
 
   const updateEvent = useCallback(
     async (id: string, updates: Partial<CalendarEvent>) => {
-      setEvents((prev) => {
-        const next = prev
+      setEvents((prev) =>
+        prev
           .map((e) => (e.id === id ? { ...e, ...updates } : e))
           .sort(
             (a, b) =>
               new Date(a.event_date).getTime() -
               new Date(b.event_date).getTime()
-          );
-        if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_EVENTS, next);
-        return next;
-      });
+          )
+      );
 
-      if (isSupabaseConfigured) {
-        const sb = getSupabaseClient();
-        if (sb) {
-          await sb.from("calendar_events").update(updates).eq("id", id);
-        }
+      const sb = getSupabaseClient();
+      if (sb) {
+        await sb.from("calendar_events").update(updates).eq("id", id);
       }
     },
     []
   );
 
   const deleteEvent = useCallback(async (id: string) => {
-    setEvents((prev) => {
-      const next = prev.filter((e) => e.id !== id);
-      if (!isSupabaseConfigured) writeLocal(STORAGE_KEY_EVENTS, next);
-      return next;
-    });
+    setEvents((prev) => prev.filter((e) => e.id !== id));
 
-    if (isSupabaseConfigured) {
-      const sb = getSupabaseClient();
-      if (sb) {
-        await sb.from("calendar_events").delete().eq("id", id);
-      }
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.from("calendar_events").delete().eq("id", id);
     }
   }, []);
 
@@ -869,7 +721,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         });
 
       if (error) {
-        console.warn("Gagal upload ke Supabase Storage, gunakan preview lokal:", error);
+        console.warn("Gagal upload ke Supabase Storage:", error);
         return fallbackDataUrl;
       }
 
@@ -888,8 +740,6 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       partnerProfile,
       signInWithGoogle,
-      signInDemo,
-      switchDemoPartner,
       signOut,
       resolvedTheme,
       updateThemePreferences,
@@ -928,8 +778,6 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       partnerProfile,
       signInWithGoogle,
-      signInDemo,
-      switchDemoPartner,
       signOut,
       resolvedTheme,
       updateThemePreferences,

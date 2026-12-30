@@ -1,15 +1,14 @@
 "use client";
 
 import React from "react";
-import { AlertCircle, Heart, ShieldCheck, Sparkles, User } from "lucide-react";
+import { AlertCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useLifeOs } from "@/context/LifeOsContext";
 import { DREAM_META, type DreamTag } from "@/types/lifeos";
 
 const DREAM_ORDER: DreamTag[] = ["D", "R", "E", "A", "M"];
 
 export function LoginScreen() {
-  const { isSupabaseReady, authError, signInWithGoogle, signInDemo } =
-    useLifeOs();
+  const { authError, signInWithGoogle } = useLifeOs();
 
   return (
     <div
@@ -117,65 +116,6 @@ export function LoginScreen() {
             <span>Otomatis sinkron dengan Google Calendar saat login</span>
           </div>
         </div>
-
-        {/* Interactive Demo Mode (aktif otomatis bila .env.local Supabase belum diisi) */}
-        {!isSupabaseReady && (
-          <div
-            className="mt-6 rounded-2xl p-4"
-            style={{
-              backgroundColor: "var(--bg-primary)",
-              border: "1px dashed var(--border-strong)",
-            }}
-          >
-            <div className="mb-2.5 flex items-center justify-between">
-              <span
-                className="text-xs font-bold"
-                style={{ color: "var(--text-primary)" }}
-              >
-                Mode Pratinjau Pasangan (Lokal)
-              </span>
-              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600">
-                Ready to Try
-              </span>
-            </div>
-            <p
-              className="mb-3 text-[11px] leading-relaxed"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Supabase belum terhubung di <code>.env.local</code>. Pilih akun
-              pasangan di bawah untuk langsung mencoba seluruh fitur &amp; tema
-              unik per pengguna:
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => signInDemo("partner_a")}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition hover:opacity-90"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  border: "1px solid var(--border-subtle)",
-                }}
-              >
-                <User className="h-3.5 w-3.5 text-indigo-500" />
-                <span>Partner A (Aku)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => signInDemo("partner_b")}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition hover:opacity-90"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  border: "1px solid var(--border-subtle)",
-                }}
-              >
-                <Heart className="h-3.5 w-3.5 text-rose-500" />
-                <span>Partner B (Kamu)</span>
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <p

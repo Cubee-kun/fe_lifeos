@@ -18,16 +18,15 @@ Aplikasi web pribadi responsif & PWA-ready untuk merencanakan, melacak, dan meng
    npm install
    ```
 
-2. (Opsional untuk sync cloud) Salin `.env.local.example` menjadi `.env.local` dan isi kredensial Supabase:
+2. Salin `.env.local.example` menjadi `.env.local` dan isi kredensial Supabase:
    ```bash
    cp .env.local.example .env.local
    ```
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6...
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
    NEXT_PUBLIC_ALLOWED_EMAILS=emailkamu@gmail.com,emailpacar@gmail.com
    ```
-   > Tanpa `.env.local`, aplikasi tetap berjalan penuh menggunakan **Mode Pratinjau Pasangan (Lokal)** lengkap dengan fitur pindah akun Partner A / Partner B dan tema independen per pengguna.
 
 3. Jalankan server development:
    ```bash

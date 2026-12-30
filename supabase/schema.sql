@@ -13,8 +13,8 @@ stable
 security definer
 as $$
   select lower(coalesce(auth.jwt() ->> 'email', '')) in (
-    'partnera@gmail.com',
-    'partnerb@gmail.com'
+    'ibraveaslam73@gmail.com',
+    'belaamelianuralfiani@gmail.com'
   );
 $$;
 

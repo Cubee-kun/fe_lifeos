@@ -22,7 +22,6 @@ function SettingsContent() {
     currentUser,
     isSupabaseReady,
     updateThemePreferences,
-    switchDemoPartner,
     signOut,
   } = useLifeOs();
 
@@ -264,56 +263,6 @@ function SettingsContent() {
                 </button>
               </div>
             </form>
-
-            {!isSupabaseReady && (
-              <div
-                className="mt-4 rounded-2xl p-3.5"
-                style={{
-                  backgroundColor: "var(--bg-primary)",
-                  border: "1px dashed var(--border-strong)",
-                }}
-              >
-                <p
-                  className="text-xs font-bold"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  Coba Tema Independen Antar Pasangan (Demo):
-                </p>
-                <p
-                  className="mt-0.5 text-[11px]"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Ubah tema di akun ini lalu pindah ke akun pasangan — tiap akun
-                  menyimpan tema &amp; warnanya masing-masing!
-                </p>
-                <div className="mt-2.5 flex gap-2">
-                  {(["partner_a", "partner_b"] as const).map((r) => {
-                    const active = currentUser.role === r;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => switchDemoPartner(r)}
-                        className="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold"
-                        style={{
-                          backgroundColor: active
-                            ? "var(--accent-color)"
-                            : "var(--bg-surface)",
-                          color: active
-                            ? "var(--accent-contrast)"
-                            : "var(--text-secondary)",
-                          border: "1px solid var(--border-subtle)",
-                        }}
-                      >
-                        {r === "partner_a"
-                          ? "Aktifkan Partner A"
-                          : "Aktifkan Partner B"}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </section>
         </div>
 
@@ -424,7 +373,7 @@ function SettingsContent() {
                 >
                   {isSupabaseReady
                     ? "Terhubung ke Supabase Cloud"
-                    : "Mode Penyimpanan Lokal (Demo)"}
+                    : "Supabase Belum Terhubung"}
                 </h3>
                 <p
                   className="text-[11px]"
@@ -432,7 +381,7 @@ function SettingsContent() {
                 >
                   {isSupabaseReady
                     ? "PostgreSQL, Google OAuth & Storage WebP aktif."
-                    : "Isi .env.local & jalankan supabase/schema.sql untuk sync cloud."}
+                    : "Isi Environment Variables & jalankan supabase/schema.sql."}
                 </p>
               </div>
             </div>

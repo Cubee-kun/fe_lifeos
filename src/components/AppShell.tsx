@@ -47,11 +47,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     isLoading,
     isAuthenticated,
-    isSupabaseReady,
     currentUser,
     resolvedTheme,
     updateThemePreferences,
-    switchDemoPartner,
     signOut,
     scopeFilter,
     setScopeFilter,
@@ -180,32 +178,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-
-            {!isCollapsed && !isSupabaseReady && (
-              <div className="mt-2.5 grid grid-cols-2 gap-1">
-                {(["partner_a", "partner_b"] as const).map((r) => {
-                  const active = currentUser.role === r;
-                  return (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => switchDemoPartner(r)}
-                      className="cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold transition"
-                      style={{
-                        backgroundColor: active
-                          ? "var(--accent-color)"
-                          : "var(--bg-elevated)",
-                        color: active
-                          ? "var(--accent-contrast)"
-                          : "var(--text-secondary)",
-                      }}
-                    >
-                      {r === "partner_a" ? "Partner A" : "Partner B"}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Quick Scope Filter (Aku / Kamu / Kita) */}
@@ -352,20 +324,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          {!isSupabaseReady && (
-            <button
-              type="button"
-              onClick={() =>
-                switchDemoPartner(
-                  currentUser.role === "partner_a" ? "partner_b" : "partner_a"
-                )
-              }
-              className="accent-soft-badge cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold"
-              title="Ganti akun pasangan (Demo)"
-            >
-              {currentUser.role === "partner_a" ? "Partner A" : "Partner B"}
-            </button>
-          )}
           <button
             type="button"
             onClick={toggleLightDark}
