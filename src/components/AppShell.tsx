@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleLightDark = () => {
     const next = resolvedTheme === "dark" ? "light" : "dark";
-    void updateThemePreferences({ theme_mode: next });
+    void updateThemePreferences({ theme_mode: next }, { immediate: true });
   };
 
   return (

@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type {
@@ -36,9 +37,15 @@ import {
   isEmailWhitelisted,
   isSupabaseConfigured,
 } from "@/lib/supabase";
-import { applyThemeToDocument, normalizeHex } from "@/lib/themeUtils";
+import {
+  applyThemeToDocument,
+  normalizeHex,
+  readLocalThemePrefs,
+  saveLocalThemePrefs,
+} from "@/lib/themeUtils";
 
 export type QuickScopeFilter = "all" | GoalScope;
+export type ThemeSaveStatus = "idle" | "saving" | "saved" | "error";
 
 interface LifeOsContextValue {
   // Auth & Environment
@@ -53,11 +60,16 @@ interface LifeOsContextValue {
 
   // Theme
   resolvedTheme: "light" | "dark";
-  updateThemePreferences: (prefs: {
-    theme_mode?: ThemeMode;
-    accent_color?: string;
-    display_name?: string;
-  }) => Promise<void>;
+  themeSaveStatus: ThemeSaveStatus;
+  themeSaveError: string | null;
+  updateThemePreferences: (
+    prefs: {
+      theme_mode?: ThemeMode;
+      accent_color?: string;
+      display_name?: string;
+    },
+    options?: { immediate?: boolean }
+  ) => Promise<boolean>;
 
   // Global Quick Filter (Desktop Sidebar)
   scopeFilter: QuickScopeFilter;
@@ -121,6 +133,11 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     null
   );
 
+  const currentUserRef = useRef<UserProfile | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const themeDebounceTimerRef = useRef<number | null>(null);
+  const themeSavedNoticeTimerRef = useRef<number | null>(null);
+
   const [goals, setGoals] = useState<Goal[]>([]);
   const [reflections, setReflections] = useState<Reflection2026[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -140,13 +157,32 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   const [scopeFilter, setScopeFilter] = useState<QuickScopeFilter>("all");
   const [isQuickGoalOpen, setIsQuickGoalOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [themeSaveStatus, setThemeSaveStatus] =
+    useState<ThemeSaveStatus>("idle");
+  const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
 
   const isAuthenticated = Boolean(currentUser);
 
+  // Keep ref in sync so async/debounced callbacks never read stale state
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  // Apply cached last-used theme immediately on mount (before auth finishes) to prevent flash
+  useEffect(() => {
+    const cached = readLocalThemePrefs();
+    if (cached) {
+      setResolvedTheme(
+        applyThemeToDocument(cached.theme_mode, cached.accent_color)
+      );
+    }
+  }, []);
+
   // Sync dynamic CSS variables whenever user theme preferences change
   useEffect(() => {
-    const mode: ThemeMode = currentUser?.theme_mode ?? "system";
-    const accent = currentUser?.accent_color ?? "#6366f1";
+    if (!currentUser) return;
+    const mode: ThemeMode = currentUser.theme_mode;
+    const accent = currentUser.accent_color;
     const resolved = applyThemeToDocument(mode, accent);
     setResolvedTheme(resolved);
 
@@ -157,7 +193,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     };
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
-  }, [currentUser?.theme_mode, currentUser?.accent_color]);
+  }, [currentUser?.theme_mode, currentUser?.accent_color, currentUser]);
 
   const loadSupabaseData = useCallback(async () => {
     const sb = getSupabaseClient();
@@ -294,6 +330,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       }
 
       const handleSession = async (
+        authEvent: string,
         incomingSession?: {
           user?: {
             id: string;
@@ -309,6 +346,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             : (await sb.auth.getSession()).data.session;
 
         if (!session?.user) {
+          loadedUserIdRef.current = null;
           if (mounted) {
             setCurrentUser(null);
             setPartnerProfile(null);
@@ -320,6 +358,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         const email = session.user.email || "";
         if (!isEmailWhitelisted(email)) {
           await sb.auth.signOut();
+          loadedUserIdRef.current = null;
           if (mounted) {
             setAuthError(
               `Email "${email}" tidak terdaftar dalam whitelist pasangan LifeOS DREAM 2027.`
@@ -331,27 +370,59 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // Tangkap & simpan Google provider_token segera setelah login Google OAuth
+        // Tangkap & simpan Google provider_token jika tersedia
         if (session.provider_token) {
           saveGoogleProviderToken(session.provider_token, email);
         }
 
-        // Ensure profile exists
+        // PENTING: Jika user yang sama sudah ter-load dan ini hanya TOKEN_REFRESHED
+        // atau re-focus tab (SIGNED_IN berulang), JANGAN timpa state currentUser/tema!
+        if (
+          loadedUserIdRef.current === session.user.id &&
+          currentUserRef.current
+        ) {
+          if (session.provider_token && authEvent === "SIGNED_IN") {
+            void runGoogleCalendarSync(email, session.provider_token);
+          }
+          if (mounted) setIsLoading(false);
+          return;
+        }
+
+        // Load profile dari Supabase
         const { data: existingProfile } = await sb
           .from("profiles")
           .select("*")
           .eq("id", session.user.id)
           .maybeSingle();
 
+        const localCachedTheme = readLocalThemePrefs(session.user.id);
+
         let profile: UserProfile;
         if (existingProfile) {
-          profile = existingProfile as UserProfile;
+          const dbProfile = existingProfile as UserProfile;
+          profile = {
+            ...dbProfile,
+            theme_mode: dbProfile.theme_mode || localCachedTheme?.theme_mode || "system",
+            accent_color: normalizeHex(
+              dbProfile.accent_color || localCachedTheme?.accent_color || "#6366f1"
+            ),
+          };
+          saveLocalThemePrefs(profile.id, {
+            theme_mode: profile.theme_mode,
+            accent_color: profile.accent_color,
+          });
         } else {
           const { count } = await sb
             .from("profiles")
             .select("*", { count: "exact", head: true });
           const assignedRole: PartnerRole =
             (count ?? 0) === 0 ? "partner_a" : "partner_b";
+
+          const defaultAccent =
+            localCachedTheme?.accent_color ??
+            (assignedRole === "partner_a" ? "#6366f1" : "#e15b84");
+          const defaultMode: ThemeMode =
+            localCachedTheme?.theme_mode ?? "system";
 
           const newProfile: UserProfile = {
             id: session.user.id,
@@ -362,11 +433,11 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
               "Partner",
             avatar_url: session.user.user_metadata?.avatar_url || null,
             role: assignedRole,
-            theme_mode: "system",
-            accent_color: assignedRole === "partner_a" ? "#6366f1" : "#e15b84",
+            theme_mode: defaultMode,
+            accent_color: defaultAccent,
             created_at: new Date().toISOString(),
           };
-          await sb.from("profiles").upsert(newProfile);
+          await sb.from("profiles").upsert(newProfile, { onConflict: "id" });
           profile = newProfile;
         }
 
@@ -377,6 +448,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           .limit(1);
 
         if (!mounted) return;
+        loadedUserIdRef.current = profile.id;
+        currentUserRef.current = profile;
         setCurrentUser(profile);
         setPartnerProfile(
           (otherProfiles?.[0] as UserProfile | undefined) ?? null
@@ -388,12 +461,21 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         if (mounted) setIsLoading(false);
       };
 
-      await handleSession();
+      await handleSession("INITIAL_LOAD");
 
       const {
         data: { subscription },
-      } = sb.auth.onAuthStateChange((_event, nextSession) => {
-        void handleSession(nextSession);
+      } = sb.auth.onAuthStateChange((event, nextSession) => {
+        if (event === "SIGNED_OUT") {
+          loadedUserIdRef.current = null;
+          currentUserRef.current = null;
+          if (mounted) {
+            setCurrentUser(null);
+            setPartnerProfile(null);
+          }
+          return;
+        }
+        void handleSession(event, nextSession);
       });
 
       return () => {
@@ -404,6 +486,12 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     const cleanupPromise = init();
     return () => {
       mounted = false;
+      if (themeDebounceTimerRef.current) {
+        window.clearTimeout(themeDebounceTimerRef.current);
+      }
+      if (themeSavedNoticeTimerRef.current) {
+        window.clearTimeout(themeSavedNoticeTimerRef.current);
+      }
       void cleanupPromise;
     };
   }, [loadSupabaseData, runGoogleCalendarSync]);
@@ -438,9 +526,10 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const syncGoogleCalendar = useCallback(async () => {
-    if (!currentUser?.email) return;
-    await runGoogleCalendarSync(currentUser.email);
-  }, [currentUser?.email, runGoogleCalendarSync]);
+    const email = currentUserRef.current?.email;
+    if (!email) return;
+    await runGoogleCalendarSync(email);
+  }, [runGoogleCalendarSync]);
 
   const reconnectGoogleCalendar = useCallback(async () => {
     await signInWithGoogle();
@@ -456,6 +545,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     clearGoogleProviderToken();
+    loadedUserIdRef.current = null;
+    currentUserRef.current = null;
     setGoogleCalendars([]);
     setGoogleEvents([]);
     setGoogleSyncStatus("idle");
@@ -467,17 +558,66 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     setPartnerProfile(null);
   }, []);
 
-  // --- Theme & Profile Preferences ---
+  // --- Theme & Profile Preferences (Persisted to localStorage + Supabase upsert) ---
+
+  const persistProfileToSupabase = useCallback(
+    async (profile: UserProfile): Promise<boolean> => {
+      const sb = getSupabaseClient();
+      if (!sb) return false;
+
+      setThemeSaveStatus("saving");
+      setThemeSaveError(null);
+
+      const { error } = await sb
+        .from("profiles")
+        .upsert(
+          {
+            id: profile.id,
+            email: profile.email,
+            display_name: profile.display_name,
+            avatar_url: profile.avatar_url,
+            role: profile.role,
+            theme_mode: profile.theme_mode,
+            accent_color: profile.accent_color,
+          },
+          { onConflict: "id" }
+        );
+
+      if (error) {
+        console.error("Gagal menyimpan preferensi tema ke Supabase:", error);
+        setThemeSaveStatus("error");
+        setThemeSaveError(
+          `Tema aktif di perangkat ini, tapi gagal sync ke Supabase: ${error.message}`
+        );
+        return false;
+      }
+
+      setThemeSaveStatus("saved");
+      if (themeSavedNoticeTimerRef.current) {
+        window.clearTimeout(themeSavedNoticeTimerRef.current);
+      }
+      themeSavedNoticeTimerRef.current = window.setTimeout(() => {
+        setThemeSaveStatus("idle");
+      }, 2500);
+      return true;
+    },
+    []
+  );
 
   const updateThemePreferences = useCallback(
-    async (prefs: {
-      theme_mode?: ThemeMode;
-      accent_color?: string;
-      display_name?: string;
-    }) => {
-      if (!currentUser) return;
+    async (
+      prefs: {
+        theme_mode?: ThemeMode;
+        accent_color?: string;
+        display_name?: string;
+      },
+      options?: { immediate?: boolean }
+    ): Promise<boolean> => {
+      const base = currentUserRef.current;
+      if (!base) return false;
+
       const updated: UserProfile = {
-        ...currentUser,
+        ...base,
         ...(prefs.theme_mode ? { theme_mode: prefs.theme_mode } : {}),
         ...(prefs.accent_color
           ? { accent_color: normalizeHex(prefs.accent_color) }
@@ -487,20 +627,38 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           : {}),
       };
 
+      // 1. Update ref, React state, DOM CSS variables, dan localStorage segera
+      currentUserRef.current = updated;
       setCurrentUser(updated);
-      const sb = getSupabaseClient();
-      if (sb) {
-        await sb
-          .from("profiles")
-          .update({
-            theme_mode: updated.theme_mode,
-            accent_color: updated.accent_color,
-            display_name: updated.display_name,
-          })
-          .eq("id", updated.id);
+      setResolvedTheme(
+        applyThemeToDocument(updated.theme_mode, updated.accent_color)
+      );
+      saveLocalThemePrefs(updated.id, {
+        theme_mode: updated.theme_mode,
+        accent_color: updated.accent_color,
+      });
+
+      // 2. Simpan ke Supabase (debounce untuk drag color picker, langsung untuk klik tombol)
+      if (themeDebounceTimerRef.current) {
+        window.clearTimeout(themeDebounceTimerRef.current);
+        themeDebounceTimerRef.current = null;
       }
+
+      if (options?.immediate) {
+        return persistProfileToSupabase(updated);
+      }
+
+      setThemeSaveStatus("saving");
+      return new Promise<boolean>((resolve) => {
+        themeDebounceTimerRef.current = window.setTimeout(async () => {
+          themeDebounceTimerRef.current = null;
+          const latest = currentUserRef.current ?? updated;
+          const ok = await persistProfileToSupabase(latest);
+          resolve(ok);
+        }, 350);
+      });
     },
-    [currentUser]
+    [persistProfileToSupabase]
   );
 
   // --- CRUD Goals (Optimistic UI) ---
@@ -513,7 +671,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         payload.scope === "couple"
           ? null
           : payload.scope === "me"
-            ? currentUser?.id ?? null
+            ? currentUserRef.current?.id ?? null
             : partnerProfile?.id ?? null;
 
       const newGoal: Goal = {
@@ -544,7 +702,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       }
       return newGoal;
     },
-    [currentUser?.id, partnerProfile?.id]
+    [partnerProfile?.id]
   );
 
   const updateGoal = useCallback(async (id: string, updates: Partial<Goal>) => {
@@ -582,16 +740,17 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     async (
       payload: Omit<Reflection2026, "id" | "user_id" | "updated_at">
     ) => {
-      if (!currentUser) return;
+      const activeUser = currentUserRef.current;
+      if (!activeUser) return;
       const newRef: Reflection2026 = {
         ...payload,
         id:
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : `ref-${Date.now()}`,
-        user_id: currentUser.id,
-        author_name: currentUser.display_name,
-        author_role: currentUser.role,
+        user_id: activeUser.id,
+        author_name: activeUser.display_name,
+        author_role: activeUser.role,
         updated_at: new Date().toISOString(),
       };
 
@@ -609,7 +768,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [currentUser]
+    []
   );
 
   const updateReflection = useCallback(
@@ -707,11 +866,12 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   const uploadWebpImage = useCallback(
     async (webpFile: File, fallbackDataUrl: string): Promise<string> => {
       const sb = getSupabaseClient();
-      if (!sb || !currentUser) {
+      const activeUser = currentUserRef.current;
+      if (!sb || !activeUser) {
         return fallbackDataUrl;
       }
 
-      const filePath = `${currentUser.id}/${Date.now()}-${webpFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const filePath = `${activeUser.id}/${Date.now()}-${webpFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error } = await sb.storage
         .from("goal-images")
         .upload(filePath, webpFile, {
@@ -728,7 +888,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       const { data } = sb.storage.from("goal-images").getPublicUrl(filePath);
       return data.publicUrl;
     },
-    [currentUser]
+    []
   );
 
   const value = useMemo<LifeOsContextValue>(
@@ -742,6 +902,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signOut,
       resolvedTheme,
+      themeSaveStatus,
+      themeSaveError,
       updateThemePreferences,
       scopeFilter,
       setScopeFilter,
@@ -780,6 +942,8 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signOut,
       resolvedTheme,
+      themeSaveStatus,
+      themeSaveError,
       updateThemePreferences,
       scopeFilter,
       isQuickGoalOpen,

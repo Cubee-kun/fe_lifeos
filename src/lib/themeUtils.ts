@@ -33,6 +33,55 @@ export function getAccentContrastColor(hex: string): "#ffffff" | "#0f172a" {
   return luminance > 0.62 ? "#0f172a" : "#ffffff";
 }
 
+export interface LocalThemePrefs {
+  theme_mode: ThemeMode;
+  accent_color: string;
+  updatedAt: number;
+}
+
+const LOCAL_THEME_PREFIX = "lifeos_theme_prefs_v1_";
+const LAST_THEME_KEY = "lifeos_last_theme_prefs_v1";
+
+export function saveLocalThemePrefs(
+  userId: string,
+  prefs: { theme_mode: ThemeMode; accent_color: string }
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const payload: LocalThemePrefs = {
+      theme_mode: prefs.theme_mode,
+      accent_color: normalizeHex(prefs.accent_color),
+      updatedAt: Date.now(),
+    };
+    window.localStorage.setItem(
+      `${LOCAL_THEME_PREFIX}${userId}`,
+      JSON.stringify(payload)
+    );
+    window.localStorage.setItem(LAST_THEME_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readLocalThemePrefs(userId?: string): LocalThemePrefs | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = userId
+      ? window.localStorage.getItem(`${LOCAL_THEME_PREFIX}${userId}`)
+      : window.localStorage.getItem(LAST_THEME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LocalThemePrefs;
+    if (!parsed?.theme_mode || !parsed?.accent_color) return null;
+    return {
+      theme_mode: parsed.theme_mode,
+      accent_color: normalizeHex(parsed.accent_color),
+      updatedAt: parsed.updatedAt ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function applyThemeToDocument(
   themeMode: ThemeMode,
   accentColor: string

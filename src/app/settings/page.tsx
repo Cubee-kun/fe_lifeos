@@ -2,8 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  AlertCircle,
   Check,
   Database,
+  Loader2,
   LogOut,
   Monitor,
   Moon,
@@ -21,6 +23,8 @@ function SettingsContent() {
   const {
     currentUser,
     isSupabaseReady,
+    themeSaveStatus,
+    themeSaveError,
     updateThemePreferences,
     signOut,
   } = useLifeOs();
@@ -34,50 +38,120 @@ function SettingsContent() {
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser?.display_name) {
       setDisplayName(currentUser.display_name);
+    }
+  }, [currentUser?.id, currentUser?.display_name]);
+
+  useEffect(() => {
+    if (currentUser?.accent_color) {
       setHexInput(currentUser.accent_color);
     }
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.accent_color]);
 
   if (!currentUser) return null;
 
   const handleModeChange = (mode: ThemeMode) => {
-    void updateThemePreferences({ theme_mode: mode });
+    void updateThemePreferences({ theme_mode: mode }, { immediate: true });
   };
 
-  const handleAccentChange = (hex: string) => {
+  const handlePresetClick = (hex: string) => {
+    const normalized = normalizeHex(hex);
+    setHexInput(normalized);
+    void updateThemePreferences(
+      { accent_color: normalized },
+      { immediate: true }
+    );
+  };
+
+  const handleCustomColorChange = (hex: string) => {
     setHexInput(hex);
     if (/^#?[0-9a-fA-F]{6}$/.test(hex.trim())) {
-      void updateThemePreferences({ accent_color: normalizeHex(hex) });
+      void updateThemePreferences(
+        { accent_color: normalizeHex(hex) },
+        { immediate: false }
+      );
     }
   };
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateThemePreferences({
-      display_name: displayName,
-      accent_color: normalizeHex(hexInput),
-    });
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2000);
+    const ok = await updateThemePreferences(
+      {
+        display_name: displayName,
+        accent_color: normalizeHex(hexInput),
+      },
+      { immediate: true }
+    );
+    if (ok) {
+      setSavedNotice(true);
+      window.setTimeout(() => setSavedNotice(false), 2000);
+    }
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1
-          className="text-2xl font-extrabold tracking-tight"
-          style={{ color: "var(--text-primary)" }}
-        >
-          Personalisasi &amp; Pengaturan
-        </h1>
-        <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-          Setiap akun pasangan memiliki tema &amp; warna aksen independen yang
-          langsung aktif secara real-time.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1
+            className="text-2xl font-bold tracking-tight"
+            style={{ color: "var(--text-primary)" }}
+          >
+            Personalisasi &amp; Pengaturan
+          </h1>
+          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
+            Setiap akun pasangan memiliki tema &amp; warna aksen independen yang
+            langsung tersimpan otomatis.
+          </p>
+        </div>
+
+        {themeSaveStatus !== "idle" && (
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+            style={{
+              backgroundColor:
+                themeSaveStatus === "error"
+                  ? "rgba(225, 29, 72, 0.14)"
+                  : themeSaveStatus === "saved"
+                    ? "rgba(22, 163, 74, 0.14)"
+                    : "var(--accent-soft)",
+              color:
+                themeSaveStatus === "error"
+                  ? "#e11d48"
+                  : themeSaveStatus === "saved"
+                    ? "#16a34a"
+                    : "var(--accent-color)",
+            }}
+          >
+            {themeSaveStatus === "saving" && (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Menyimpan tema...</span>
+              </>
+            )}
+            {themeSaveStatus === "saved" && (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                <span>Tema tersimpan</span>
+              </>
+            )}
+            {themeSaveStatus === "error" && (
+              <>
+                <AlertCircle className="h-3.5 w-3.5" />
+                <span>Gagal sync DB</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {themeSaveError && (
+        <div className="flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-500">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{themeSaveError}</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Controls */}
@@ -157,7 +231,7 @@ function SettingsContent() {
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => handleAccentChange(preset.hex)}
+                    onClick={() => handlePresetClick(preset.hex)}
                     className="flex cursor-pointer items-center gap-2.5 rounded-2xl p-3 text-left transition"
                     style={{
                       backgroundColor: "var(--bg-primary)",
@@ -209,13 +283,13 @@ function SettingsContent() {
                   id="custom-accent-picker"
                   type="color"
                   value={normalizeHex(hexInput)}
-                  onChange={(e) => handleAccentChange(e.target.value)}
+                  onChange={(e) => handleCustomColorChange(e.target.value)}
                   className="h-9 w-12 cursor-pointer rounded-xl border-0 bg-transparent p-0"
                 />
                 <input
                   type="text"
                   value={hexInput}
-                  onChange={(e) => handleAccentChange(e.target.value)}
+                  onChange={(e) => handleCustomColorChange(e.target.value)}
                   placeholder="#6366f1"
                   maxLength={7}
                   className="input-field w-28 px-3 py-1.5 font-mono text-xs font-bold uppercase"
