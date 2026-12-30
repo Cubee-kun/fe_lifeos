@@ -19,6 +19,7 @@ import {
   Target,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { DailyTasklistCard } from "@/components/DailyTasklistCard";
 import { useLifeOs } from "@/context/LifeOsContext";
 import {
   DREAM_META,
@@ -190,7 +191,10 @@ function HomeDashboardContent() {
         </div>
       </div>
 
-      {/* 2. Top Grid: Yearly Progress Ring + Countdown Monthly Check-in */}
+      {/* 2. Tasklist & Checkbox Harian */}
+      <DailyTasklistCard />
+
+      {/* 3. Top Grid: Yearly Progress Ring + Countdown Monthly Check-in */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Yearly Progress Card */}
         <div className="surface-card rounded-3xl p-5 sm:p-6 lg:col-span-7">

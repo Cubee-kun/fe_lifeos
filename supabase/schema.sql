@@ -75,12 +75,26 @@ create table if not exists public.calendar_events (
   created_at timestamptz not null default now()
 );
 
+-- 5b. Tabel daily_tasks (Tasklist & Checkbox Harian)
+create table if not exists public.daily_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'me',
+  task_date date not null default current_date,
+  title text not null,
+  time_slot text,
+  dream_tag text not null check (dream_tag in ('D', 'R', 'E', 'A', 'M')) default 'D',
+  is_completed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
 -- 6. Hak Akses (GRANT) untuk role authenticated & anon
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.profiles to authenticated;
 grant select, insert, update, delete on table public.reflections_2026 to authenticated;
 grant select, insert, update, delete on table public.goals to authenticated;
 grant select, insert, update, delete on table public.calendar_events to authenticated;
+grant select, insert, update, delete on table public.daily_tasks to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.is_whitelisted_couple() to authenticated;
 
@@ -89,6 +103,7 @@ alter table public.profiles enable row level security;
 alter table public.reflections_2026 enable row level security;
 alter table public.goals enable row level security;
 alter table public.calendar_events enable row level security;
+alter table public.daily_tasks enable row level security;
 
 -- 8. Kebijakan RLS Whitelist Pasangan
 drop policy if exists "Couple whitelist full access on profiles" on public.profiles;
@@ -115,6 +130,13 @@ create policy "Couple whitelist full access on goals"
 drop policy if exists "Couple whitelist full access on calendar_events" on public.calendar_events;
 create policy "Couple whitelist full access on calendar_events"
   on public.calendar_events for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on daily_tasks" on public.daily_tasks;
+create policy "Couple whitelist full access on daily_tasks"
+  on public.daily_tasks for all
   to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());

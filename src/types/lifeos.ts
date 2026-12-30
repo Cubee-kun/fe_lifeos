@@ -72,6 +72,18 @@ export interface CalendarEvent {
   created_at?: string;
 }
 
+export interface DailyTask {
+  id: string;
+  user_id: string | null;
+  scope: GoalScope;
+  task_date: string; // YYYY-MM-DD
+  title: string;
+  time_slot: string | null;
+  dream_tag: DreamTag;
+  is_completed: boolean;
+  created_at: string;
+}
+
 export interface GoogleCalendarSource {
   id: string;
   summary: string;

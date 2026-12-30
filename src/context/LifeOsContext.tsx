@@ -11,6 +11,8 @@ import React, {
 } from "react";
 import type {
   CalendarEvent,
+  DailyTask,
+  DreamTag,
   Goal,
   GoalScope,
   GoalStatus,
@@ -87,6 +89,7 @@ interface LifeOsContextValue {
   goals: Goal[];
   reflections: Reflection2026[];
   events: CalendarEvent[];
+  dailyTasks: DailyTask[];
 
   // Google Calendar Live Sync
   googleCalendars: GoogleCalendarSource[];
@@ -121,6 +124,17 @@ interface LifeOsContextValue {
   updateEvent: (id: string, updates: Partial<CalendarEvent>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
 
+  // CRUD Daily Tasks (Tasklist & Checkbox Harian)
+  addDailyTask: (payload: {
+    title: string;
+    task_date: string;
+    scope: GoalScope;
+    dream_tag: DreamTag;
+    time_slot?: string | null;
+  }) => Promise<DailyTask>;
+  toggleDailyTask: (task: DailyTask) => Promise<void>;
+  deleteDailyTask: (id: string) => Promise<void>;
+
   // Storage Upload (WebP)
   uploadWebpImage: (webpFile: File, fallbackDataUrl: string) => Promise<string>;
 }
@@ -144,6 +158,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [reflections, setReflections] = useState<Reflection2026[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>([]);
 
   // Google Calendar Live Sync State
   const [googleCalendars, setGoogleCalendars] = useState<
@@ -202,7 +217,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    const [profilesRes, goalsRes, reflectionsRes, eventsRes] =
+    const [profilesRes, goalsRes, reflectionsRes, eventsRes, dailyTasksRes] =
       await Promise.all([
         sb.from("profiles").select("*"),
         sb.from("goals").select("*").order("created_at", { ascending: false }),
@@ -214,6 +229,10 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           .from("calendar_events")
           .select("*")
           .order("event_date", { ascending: true }),
+        sb
+          .from("daily_tasks")
+          .select("*")
+          .order("created_at", { ascending: true }),
       ]);
 
     const allProfiles = (profilesRes.data as UserProfile[] | null) ?? [];
@@ -250,6 +269,28 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
 
     if (eventsRes.data) {
       setEvents(eventsRes.data as CalendarEvent[]);
+    }
+
+    if (dailyTasksRes.data) {
+      const rows = dailyTasksRes.data as DailyTask[];
+      setDailyTasks(rows);
+      try {
+        window.localStorage.setItem(
+          "lifeos_daily_tasks_cache_v1",
+          JSON.stringify(rows)
+        );
+      } catch {
+        // ignore
+      }
+    } else if (typeof window !== "undefined") {
+      try {
+        const cached = window.localStorage.getItem(
+          "lifeos_daily_tasks_cache_v1"
+        );
+        if (cached) setDailyTasks(JSON.parse(cached) as DailyTask[]);
+      } catch {
+        // ignore
+      }
     }
   }, []);
 
@@ -897,6 +938,104 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // --- CRUD Daily Tasks (Tasklist & Checkbox Harian) ---
+
+  const saveDailyTasksCache = (items: DailyTask[]) => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        "lifeos_daily_tasks_cache_v1",
+        JSON.stringify(items)
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const addDailyTask = useCallback(
+    async (payload: {
+      title: string;
+      task_date: string;
+      scope: GoalScope;
+      dream_tag: DreamTag;
+      time_slot?: string | null;
+    }): Promise<DailyTask> => {
+      const newTask: DailyTask = {
+        id:
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `task-${Date.now()}`,
+        user_id: currentUserRef.current?.id ?? null,
+        scope: payload.scope,
+        task_date: payload.task_date,
+        title: payload.title.trim(),
+        time_slot: payload.time_slot?.trim() || null,
+        dream_tag: payload.dream_tag,
+        is_completed: false,
+        created_at: new Date().toISOString(),
+      };
+
+      setDailyTasks((prev) => {
+        const next = [...prev, newTask];
+        saveDailyTasksCache(next);
+        return next;
+      });
+
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { data } = await sb
+          .from("daily_tasks")
+          .insert(newTask)
+          .select()
+          .single();
+        if (data) {
+          setDailyTasks((prev) => {
+            const next = prev.map((t) =>
+              t.id === newTask.id ? (data as DailyTask) : t
+            );
+            saveDailyTasksCache(next);
+            return next;
+          });
+          return data as DailyTask;
+        }
+      }
+      return newTask;
+    },
+    []
+  );
+
+  const toggleDailyTask = useCallback(async (task: DailyTask) => {
+    const nextCompleted = !task.is_completed;
+    setDailyTasks((prev) => {
+      const next = prev.map((t) =>
+        t.id === task.id ? { ...t, is_completed: nextCompleted } : t
+      );
+      saveDailyTasksCache(next);
+      return next;
+    });
+
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb
+        .from("daily_tasks")
+        .update({ is_completed: nextCompleted })
+        .eq("id", task.id);
+    }
+  }, []);
+
+  const deleteDailyTask = useCallback(async (id: string) => {
+    setDailyTasks((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      saveDailyTasksCache(next);
+      return next;
+    });
+
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.from("daily_tasks").delete().eq("id", id);
+    }
+  }, []);
+
   // --- Supabase Storage WebP Upload Pipeline (DESIGN.md Section 4) ---
 
   const uploadWebpImage = useCallback(
@@ -949,6 +1088,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       goals,
       reflections,
       events,
+      dailyTasks,
       googleCalendars,
       googleEvents,
       googleSyncStatus,
@@ -967,6 +1107,9 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       addEvent,
       updateEvent,
       deleteEvent,
+      addDailyTask,
+      toggleDailyTask,
+      deleteDailyTask,
       uploadWebpImage,
     }),
     [
@@ -986,6 +1129,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       goals,
       reflections,
       events,
+      dailyTasks,
       googleCalendars,
       googleEvents,
       googleSyncStatus,
@@ -1004,6 +1148,9 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       addEvent,
       updateEvent,
       deleteEvent,
+      addDailyTask,
+      toggleDailyTask,
+      deleteDailyTask,
       uploadWebpImage,
     ]
   );
