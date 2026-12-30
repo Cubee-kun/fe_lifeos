@@ -4,32 +4,29 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookHeart,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Heart,
-  Home,
   LogOut,
   Moon,
   Plus,
-  Settings,
   Sun,
-  Target,
   User,
   Users,
 } from "lucide-react";
 import { useLifeOs, type QuickScopeFilter } from "@/context/LifeOsContext";
+import { NavIconView } from "./NavIconView";
+import type { NavKey } from "@/types/lifeos";
 import { LoginScreen } from "./LoginScreen";
 import { GoalFormModal } from "./GoalFormModal";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/goals", label: "Goals", icon: Target },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/reflect", label: "Reflect", icon: BookHeart },
-  { href: "/settings", label: "Settings", icon: Settings },
-] as const;
+const NAV_ITEMS: { key: NavKey; href: string; label: string }[] = [
+  { key: "home", href: "/", label: "Home" },
+  { key: "goals", href: "/goals", label: "Goals" },
+  { key: "calendar", href: "/calendar", label: "Calendar" },
+  { key: "reflect", href: "/reflect", label: "Reflect" },
+  { key: "settings", href: "/settings", label: "Settings" },
+];
 
 const SCOPE_OPTIONS: {
   id: QuickScopeFilter;
@@ -219,7 +216,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Primary Navigation */}
           <nav className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -244,7 +240,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : "1px solid transparent",
                   }}
                 >
-                  <Icon className="h-[18px] w-[18px] shrink-0" />
+                  <NavIconView
+                    menuKey={item.key}
+                    navIcons={currentUser.nav_icons}
+                    className="h-[18px] w-[18px] shrink-0"
+                    emojiClassName="text-[17px] leading-none shrink-0"
+                  />
                   {!isCollapsed && <span>{item.label}</span>}
                 </Link>
               );
@@ -371,7 +372,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             const active =
               item.href === "/"
                 ? pathname === "/"
@@ -390,7 +390,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "var(--text-secondary)",
                 }}
               >
-                <Icon className="h-4.5 w-4.5" />
+                <NavIconView
+                  menuKey={item.key}
+                  navIcons={currentUser.nav_icons}
+                  className="h-4.5 w-4.5"
+                  emojiClassName="text-[17px] leading-none"
+                />
                 <span>{item.label}</span>
               </Link>
             );

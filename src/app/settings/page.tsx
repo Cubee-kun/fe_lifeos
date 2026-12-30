@@ -10,14 +10,29 @@ import {
   Monitor,
   Moon,
   Palette,
+  RotateCcw,
   Sparkles,
   Sun,
   UserCheck,
+  Wand2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { NavIconView } from "@/components/NavIconView";
 import { useLifeOs } from "@/context/LifeOsContext";
-import { THEME_PRESETS, type ThemeMode } from "@/types/lifeos";
+import {
+  THEME_PRESETS,
+  type NavKey,
+  type ThemeMode,
+} from "@/types/lifeos";
 import { normalizeHex } from "@/lib/themeUtils";
+import {
+  DEFAULT_NAV_ICONS,
+  NAV_ICON_PACKS,
+  NAV_MENU_OPTIONS,
+  resolveNavIcons,
+} from "@/lib/navIcons";
+
+const NAV_KEYS: NavKey[] = ["home", "goals", "calendar", "reflect", "settings"];
 
 function SettingsContent() {
   const {
@@ -35,6 +50,8 @@ function SettingsContent() {
   const [hexInput, setHexInput] = useState(
     currentUser?.accent_color || "#6366f1"
   );
+  const [activeIconTab, setActiveIconTab] = useState<NavKey>("home");
+  const [customEmojiInput, setCustomEmojiInput] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
@@ -72,6 +89,20 @@ function SettingsContent() {
         { immediate: false }
       );
     }
+  };
+
+  const currentNavIcons = resolveNavIcons(currentUser.nav_icons);
+
+  const handleSelectNavIcon = (menuKey: NavKey, iconId: string) => {
+    const next = {
+      ...currentNavIcons,
+      [menuKey]: iconId,
+    };
+    void updateThemePreferences({ nav_icons: next }, { immediate: true });
+  };
+
+  const handleSelectIconPack = (icons: typeof DEFAULT_NAV_ICONS) => {
+    void updateThemePreferences({ nav_icons: icons }, { immediate: true });
   };
 
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -298,7 +329,252 @@ function SettingsContent() {
             </div>
           </section>
 
-          {/* 3. Profile & Partner Switcher */}
+          {/* 3. Custom Sidebar / Bottom Nav Icons */}
+          <section className="surface-card rounded-3xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Wand2
+                  className="h-4.5 w-4.5"
+                  style={{ color: "var(--accent-color)" }}
+                />
+                <h2
+                  className="text-sm font-bold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Kustomisasi Ikon Sidebar &amp; Navigasi
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectIconPack(DEFAULT_NAV_ICONS)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-80"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Reset</span>
+              </button>
+            </div>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+              Pilih paket ikon / emoticon instan atau ubah ikon tiap menu satu
+              per satu (100 pilihan + emoji bebas).
+            </p>
+
+            {/* Quick Icon & Emoticon Packs */}
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {NAV_ICON_PACKS.map((pack) => {
+                const isPackActive = NAV_KEYS.every(
+                  (k) => currentNavIcons[k] === pack.icons[k]
+                );
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => handleSelectIconPack(pack.icons)}
+                    className="flex cursor-pointer flex-col items-start gap-2 rounded-2xl p-3 text-left transition"
+                    style={{
+                      backgroundColor: isPackActive
+                        ? "var(--accent-soft)"
+                        : "var(--bg-primary)",
+                      border: `1.5px solid ${
+                        isPackActive
+                          ? "var(--accent-color)"
+                          : "var(--border-subtle)"
+                      }`,
+                    }}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {NAV_KEYS.slice(0, 4).map((k) => (
+                        <NavIconView
+                          key={k}
+                          menuKey={k}
+                          navIcons={pack.icons}
+                          className="h-3.5 w-3.5"
+                          emojiClassName="text-[13px] leading-none"
+                          style={{
+                            color: isPackActive
+                              ? "var(--accent-color)"
+                              : "var(--text-secondary)",
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div>
+                      <p
+                        className="text-[11px] font-bold"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        {pack.name}
+                      </p>
+                      <p
+                        className="text-[10px]"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {pack.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Per-Menu Custom Picker */}
+            <div
+              className="mt-4 rounded-2xl p-3.5"
+              style={{
+                backgroundColor: "var(--bg-primary)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              {/* Menu selector tabs */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {NAV_KEYS.map((key) => {
+                  const active = activeIconTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setActiveIconTab(key);
+                        setCustomEmojiInput("");
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition"
+                      style={{
+                        backgroundColor: active
+                          ? "var(--accent-color)"
+                          : "var(--bg-surface)",
+                        color: active
+                          ? "var(--accent-contrast)"
+                          : "var(--text-secondary)",
+                        border: `1px solid ${
+                          active
+                            ? "var(--accent-color)"
+                            : "var(--border-subtle)"
+                        }`,
+                      }}
+                    >
+                      <NavIconView
+                        menuKey={key}
+                        navIcons={currentNavIcons}
+                        className="h-3.5 w-3.5"
+                        emojiClassName="text-[13px] leading-none"
+                      />
+                      <span>{NAV_MENU_OPTIONS[key].label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Emoticon Choices */}
+              <p
+                className="mt-3 mb-2 text-[10.5px] font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Emoticon ({NAV_MENU_OPTIONS[activeIconTab].label})
+              </p>
+              <div className="grid grid-cols-5 gap-2">
+                {NAV_MENU_OPTIONS[activeIconTab].emojis.map((opt) => {
+                  const selected = currentNavIcons[activeIconTab] === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectNavIcon(activeIconTab, opt.id)}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-center transition"
+                      style={{
+                        backgroundColor: selected
+                          ? "var(--accent-soft)"
+                          : "var(--bg-surface)",
+                        color: selected
+                          ? "var(--accent-color)"
+                          : "var(--text-secondary)",
+                        border: `1.5px solid ${
+                          selected
+                            ? "var(--accent-color)"
+                            : "var(--border-subtle)"
+                        }`,
+                      }}
+                    >
+                      <span className="text-lg leading-none">{opt.emoji}</span>
+                      <span className="truncate text-[10px] font-semibold">
+                        {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Any-Emoji Input */}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={customEmojiInput}
+                  onChange={(e) => setCustomEmojiInput(e.target.value)}
+                  placeholder="Atau ketik emoticon bebas (misal 🐰)..."
+                  maxLength={8}
+                  className="input-field flex-1 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={!customEmojiInput.trim()}
+                  onClick={() => {
+                    const emoji = customEmojiInput.trim();
+                    if (!emoji) return;
+                    handleSelectNavIcon(activeIconTab, `emoji:${emoji}`);
+                    setCustomEmojiInput("");
+                  }}
+                  className="accent-btn cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-45"
+                >
+                  Pakai Emoticon
+                </button>
+              </div>
+
+              {/* Minimalist Vector Icon Choices */}
+              <p
+                className="mt-4 mb-2 text-[10.5px] font-bold uppercase tracking-wider"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Ikon Minimalis ({NAV_MENU_OPTIONS[activeIconTab].label})
+              </p>
+              <div className="grid grid-cols-5 gap-2">
+                {NAV_MENU_OPTIONS[activeIconTab].options.map((opt) => {
+                  const IconComp = opt.icon;
+                  if (!IconComp) return null;
+                  const selected = currentNavIcons[activeIconTab] === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectNavIcon(activeIconTab, opt.id)}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-center transition"
+                      style={{
+                        backgroundColor: selected
+                          ? "var(--accent-soft)"
+                          : "var(--bg-surface)",
+                        color: selected
+                          ? "var(--accent-color)"
+                          : "var(--text-secondary)",
+                        border: `1.5px solid ${
+                          selected
+                            ? "var(--accent-color)"
+                            : "var(--border-subtle)"
+                        }`,
+                      }}
+                    >
+                      <IconComp className="h-4.5 w-4.5" />
+                      <span className="truncate text-[10px] font-semibold">
+                        {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Profile */}
           <section className="surface-card rounded-3xl p-5 sm:p-6">
             <h2
               className="text-sm font-extrabold"
@@ -422,6 +698,41 @@ function SettingsContent() {
                 >
                   Aksen Lembut
                 </button>
+              </div>
+
+              {/* Mini Navigation Bar Preview */}
+              <div
+                className="mt-4 grid grid-cols-5 gap-1 rounded-2xl p-1.5"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
+                {NAV_KEYS.map((key, idx) => {
+                  const isActive = idx === 0;
+                  return (
+                    <div
+                      key={key}
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[9.5px] font-bold"
+                      style={{
+                        backgroundColor: isActive
+                          ? "var(--accent-soft)"
+                          : "transparent",
+                        color: isActive
+                          ? "var(--accent-color)"
+                          : "var(--text-secondary)",
+                      }}
+                    >
+                      <NavIconView
+                        menuKey={key}
+                        navIcons={currentNavIcons}
+                        className="h-3.5 w-3.5"
+                        emojiClassName="text-[14px] leading-none"
+                      />
+                      <span>{NAV_MENU_OPTIONS[key].label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </section>

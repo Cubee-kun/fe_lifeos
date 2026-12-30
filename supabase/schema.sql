@@ -11,6 +11,7 @@ returns boolean
 language sql
 stable
 security definer
+set search_path = public
 as $$
   select lower(coalesce(auth.jwt() ->> 'email', '')) in (
     'ibraveaslam73@gmail.com',
@@ -27,8 +28,12 @@ create table if not exists public.profiles (
   role text not null check (role in ('partner_a', 'partner_b')) default 'partner_a',
   theme_mode text not null check (theme_mode in ('light', 'dark', 'system')) default 'system',
   accent_color text not null default '#6366f1',
+  nav_icons jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Tambah kolom nav_icons jika tabel profiles sudah dibuat sebelumnya
+alter table public.profiles add column if not exists nav_icons jsonb;
 
 -- 3. Tabel reflections_2026
 create table if not exists public.reflections_2026 (
@@ -70,34 +75,47 @@ create table if not exists public.calendar_events (
   created_at timestamptz not null default now()
 );
 
--- 6. Aktifkan Row Level Security (RLS) di seluruh tabel
+-- 6. Hak Akses (GRANT) untuk role authenticated & anon
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.reflections_2026 to authenticated;
+grant select, insert, update, delete on table public.goals to authenticated;
+grant select, insert, update, delete on table public.calendar_events to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.is_whitelisted_couple() to authenticated;
+
+-- 7. Aktifkan Row Level Security (RLS) di seluruh tabel
 alter table public.profiles enable row level security;
 alter table public.reflections_2026 enable row level security;
 alter table public.goals enable row level security;
 alter table public.calendar_events enable row level security;
 
--- 7. Kebijakan RLS Whitelist Pasangan
+-- 8. Kebijakan RLS Whitelist Pasangan
 drop policy if exists "Couple whitelist full access on profiles" on public.profiles;
 create policy "Couple whitelist full access on profiles"
   on public.profiles for all
+  to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());
 
 drop policy if exists "Couple whitelist full access on reflections_2026" on public.reflections_2026;
 create policy "Couple whitelist full access on reflections_2026"
   on public.reflections_2026 for all
+  to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());
 
 drop policy if exists "Couple whitelist full access on goals" on public.goals;
 create policy "Couple whitelist full access on goals"
   on public.goals for all
+  to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());
 
 drop policy if exists "Couple whitelist full access on calendar_events" on public.calendar_events;
 create policy "Couple whitelist full access on calendar_events"
   on public.calendar_events for all
+  to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());
 

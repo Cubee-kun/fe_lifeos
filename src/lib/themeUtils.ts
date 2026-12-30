@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@/types/lifeos";
+import type { NavIconPrefs, ThemeMode } from "@/types/lifeos";
 
 export function normalizeHex(hex: string): string {
   const cleaned = hex.trim().replace(/^#/, "");
@@ -36,6 +36,7 @@ export function getAccentContrastColor(hex: string): "#ffffff" | "#0f172a" {
 export interface LocalThemePrefs {
   theme_mode: ThemeMode;
   accent_color: string;
+  nav_icons?: NavIconPrefs;
   updatedAt: number;
 }
 
@@ -44,13 +45,18 @@ const LAST_THEME_KEY = "lifeos_last_theme_prefs_v1";
 
 export function saveLocalThemePrefs(
   userId: string,
-  prefs: { theme_mode: ThemeMode; accent_color: string }
+  prefs: {
+    theme_mode: ThemeMode;
+    accent_color: string;
+    nav_icons?: NavIconPrefs | null;
+  }
 ): void {
   if (typeof window === "undefined") return;
   try {
     const payload: LocalThemePrefs = {
       theme_mode: prefs.theme_mode,
       accent_color: normalizeHex(prefs.accent_color),
+      ...(prefs.nav_icons ? { nav_icons: prefs.nav_icons } : {}),
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(
@@ -75,6 +81,7 @@ export function readLocalThemePrefs(userId?: string): LocalThemePrefs | null {
     return {
       theme_mode: parsed.theme_mode,
       accent_color: normalizeHex(parsed.accent_color),
+      ...(parsed.nav_icons ? { nav_icons: parsed.nav_icons } : {}),
       updatedAt: parsed.updatedAt ?? 0,
     };
   } catch {

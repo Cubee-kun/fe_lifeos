@@ -2,6 +2,9 @@ export type PartnerRole = "partner_a" | "partner_b";
 
 export type ThemeMode = "light" | "dark" | "system";
 
+export type NavKey = "home" | "goals" | "calendar" | "reflect" | "settings";
+export type NavIconPrefs = Record<NavKey, string>;
+
 export type ReflectionScope = "personal" | "couple";
 export type ReflectionCategory = "wins" | "lessons" | "relationship";
 
@@ -26,6 +29,7 @@ export interface UserProfile {
   role: PartnerRole;
   theme_mode: ThemeMode;
   accent_color: string;
+  nav_icons?: NavIconPrefs | null;
   created_at: string;
 }
 

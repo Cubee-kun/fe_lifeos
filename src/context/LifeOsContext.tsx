@@ -17,11 +17,13 @@ import type {
   GoogleCalendarEvent,
   GoogleCalendarSource,
   GoogleCalendarSyncStatus,
+  NavIconPrefs,
   PartnerRole,
   Reflection2026,
   ThemeMode,
   UserProfile,
 } from "@/types/lifeos";
+import { resolveNavIcons } from "@/lib/navIcons";
 import {
   clearGoogleProviderToken,
   fetchGoogleCalendarBundle,
@@ -67,6 +69,7 @@ interface LifeOsContextValue {
       theme_mode?: ThemeMode;
       accent_color?: string;
       display_name?: string;
+      nav_icons?: NavIconPrefs;
     },
     options?: { immediate?: boolean }
   ) => Promise<boolean>;
@@ -400,16 +403,22 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         let profile: UserProfile;
         if (existingProfile) {
           const dbProfile = existingProfile as UserProfile;
+          const mergedIcons = resolveNavIcons(
+            dbProfile.nav_icons ?? localCachedTheme?.nav_icons
+          );
           profile = {
             ...dbProfile,
-            theme_mode: dbProfile.theme_mode || localCachedTheme?.theme_mode || "system",
+            theme_mode:
+              dbProfile.theme_mode || localCachedTheme?.theme_mode || "system",
             accent_color: normalizeHex(
               dbProfile.accent_color || localCachedTheme?.accent_color || "#6366f1"
             ),
+            nav_icons: mergedIcons,
           };
           saveLocalThemePrefs(profile.id, {
             theme_mode: profile.theme_mode,
             accent_color: profile.accent_color,
+            nav_icons: mergedIcons,
           });
         } else {
           const { count } = await sb
@@ -423,6 +432,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             (assignedRole === "partner_a" ? "#6366f1" : "#e15b84");
           const defaultMode: ThemeMode =
             localCachedTheme?.theme_mode ?? "system";
+          const defaultIcons = resolveNavIcons(localCachedTheme?.nav_icons);
 
           const newProfile: UserProfile = {
             id: session.user.id,
@@ -435,9 +445,17 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             role: assignedRole,
             theme_mode: defaultMode,
             accent_color: defaultAccent,
+            nav_icons: defaultIcons,
             created_at: new Date().toISOString(),
           };
-          await sb.from("profiles").upsert(newProfile, { onConflict: "id" });
+          const { error: upsertErr } = await sb
+            .from("profiles")
+            .upsert(newProfile, { onConflict: "id" });
+          if (upsertErr && upsertErr.message.includes("nav_icons")) {
+            const { nav_icons: _omit, ...withoutIcons } = newProfile;
+            void _omit;
+            await sb.from("profiles").upsert(withoutIcons, { onConflict: "id" });
+          }
           profile = newProfile;
         }
 
@@ -568,20 +586,33 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       setThemeSaveStatus("saving");
       setThemeSaveError(null);
 
-      const { error } = await sb
+      const basePayload = {
+        id: profile.id,
+        email: profile.email,
+        display_name: profile.display_name,
+        avatar_url: profile.avatar_url,
+        role: profile.role,
+        theme_mode: profile.theme_mode,
+        accent_color: profile.accent_color,
+      };
+
+      let { error } = await sb
         .from("profiles")
         .upsert(
           {
-            id: profile.id,
-            email: profile.email,
-            display_name: profile.display_name,
-            avatar_url: profile.avatar_url,
-            role: profile.role,
-            theme_mode: profile.theme_mode,
-            accent_color: profile.accent_color,
+            ...basePayload,
+            nav_icons: resolveNavIcons(profile.nav_icons),
           },
           { onConflict: "id" }
         );
+
+      // Jika kolom nav_icons belum ditambahkan di Supabase DB, tetap simpan tema & warna!
+      if (error && error.message.toLowerCase().includes("nav_icons")) {
+        const retry = await sb
+          .from("profiles")
+          .upsert(basePayload, { onConflict: "id" });
+        error = retry.error;
+      }
 
       if (error) {
         console.error("Gagal menyimpan preferensi tema ke Supabase:", error);
@@ -610,6 +641,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         theme_mode?: ThemeMode;
         accent_color?: string;
         display_name?: string;
+        nav_icons?: NavIconPrefs;
       },
       options?: { immediate?: boolean }
     ): Promise<boolean> => {
@@ -625,6 +657,9 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         ...(prefs.display_name?.trim()
           ? { display_name: prefs.display_name.trim() }
           : {}),
+        ...(prefs.nav_icons
+          ? { nav_icons: resolveNavIcons(prefs.nav_icons) }
+          : {}),
       };
 
       // 1. Update ref, React state, DOM CSS variables, dan localStorage segera
@@ -636,6 +671,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       saveLocalThemePrefs(updated.id, {
         theme_mode: updated.theme_mode,
         accent_color: updated.accent_color,
+        nav_icons: resolveNavIcons(updated.nav_icons),
       });
 
       // 2. Simpan ke Supabase (debounce untuk drag color picker, langsung untuk klik tombol)
