@@ -1,0 +1,24 @@
+{
+  "name": "LifeOS — DREAM 2027 Couple Goal & Life Tracker",
+  "short_name": "LifeOS",
+  "description": "Aplikasi web pribadi untuk merencanakan, melacak, dan mengevaluasi target tahun 2027 bersama pasangan berdasarkan motto DREAM.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

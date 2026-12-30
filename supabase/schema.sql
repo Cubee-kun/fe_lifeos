@@ -1,0 +1,140 @@
+-- =====================================================================
+-- LifeOS — DREAM 2027 Couple Goal & Life Tracker
+-- Supabase PostgreSQL Schema + Row Level Security (RLS) + Storage Rules
+-- Jalankan skrip ini di Supabase Dashboard -> SQL Editor
+-- =====================================================================
+
+-- 1. Helper Function: Whitelist Email Pasangan
+-- Ganti dua email di bawah dengan email Google kamu dan pasanganmu!
+create or replace function public.is_whitelisted_couple()
+returns boolean
+language sql
+stable
+security definer
+as $$
+  select lower(coalesce(auth.jwt() ->> 'email', '')) in (
+    'partnera@gmail.com',
+    'partnerb@gmail.com'
+  );
+$$;
+
+-- 2. Tabel profiles
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text unique not null,
+  display_name text not null,
+  avatar_url text,
+  role text not null check (role in ('partner_a', 'partner_b')) default 'partner_a',
+  theme_mode text not null check (theme_mode in ('light', 'dark', 'system')) default 'system',
+  accent_color text not null default '#6366f1',
+  created_at timestamptz not null default now()
+);
+
+-- 3. Tabel reflections_2026
+create table if not exists public.reflections_2026 (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  scope text not null check (scope in ('personal', 'couple')),
+  category text not null check (category in ('wins', 'lessons', 'relationship')),
+  content text not null,
+  updated_at timestamptz not null default now()
+);
+
+-- 4. Tabel goals
+create table if not exists public.goals (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'couple',
+  parent_goal_id uuid references public.goals (id) on delete set null,
+  title text not null,
+  description text not null default '',
+  priority text not null check (priority in ('primer', 'sekunder', 'tersier')) default 'primer',
+  timeframe text not null check (timeframe in ('yearly', 'semiannual', 'quarterly', 'monthly', 'weekly')) default 'yearly',
+  dream_tag text not null check (dream_tag in ('D', 'R', 'E', 'A', 'M')) default 'D',
+  status text not null check (status in ('todo', 'in_progress', 'done')) default 'todo',
+  progress integer not null default 0 check (progress >= 0 and progress <= 100),
+  due_date date,
+  image_url text,
+  created_at timestamptz not null default now()
+);
+
+-- 5. Tabel calendar_events
+create table if not exists public.calendar_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  event_date timestamptz not null,
+  notes text not null default '',
+  image_url text,
+  is_recurring boolean not null default false,
+  recurrence_rule text check (recurrence_rule in ('weekly', 'monthly', 'quarterly')),
+  created_at timestamptz not null default now()
+);
+
+-- 6. Aktifkan Row Level Security (RLS) di seluruh tabel
+alter table public.profiles enable row level security;
+alter table public.reflections_2026 enable row level security;
+alter table public.goals enable row level security;
+alter table public.calendar_events enable row level security;
+
+-- 7. Kebijakan RLS Whitelist Pasangan
+drop policy if exists "Couple whitelist full access on profiles" on public.profiles;
+create policy "Couple whitelist full access on profiles"
+  on public.profiles for all
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on reflections_2026" on public.reflections_2026;
+create policy "Couple whitelist full access on reflections_2026"
+  on public.reflections_2026 for all
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on goals" on public.goals;
+create policy "Couple whitelist full access on goals"
+  on public.goals for all
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on calendar_events" on public.calendar_events;
+create policy "Couple whitelist full access on calendar_events"
+  on public.calendar_events for all
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+-- 8. Supabase Storage Bucket: goal-images (Hanya WebP, max 2 MB)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'goal-images',
+  'goal-images',
+  true,
+  2097152,
+  array['image/webp']
+)
+on conflict (id) do update
+set
+  public = true,
+  file_size_limit = 2097152,
+  allowed_mime_types = array['image/webp'];
+
+drop policy if exists "Couple can read goal images" on storage.objects;
+create policy "Couple can read goal images"
+  on storage.objects for select
+  using (bucket_id = 'goal-images');
+
+drop policy if exists "Couple can upload webp goal images" on storage.objects;
+create policy "Couple can upload webp goal images"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'goal-images'
+    and public.is_whitelisted_couple()
+  );
+
+drop policy if exists "Couple can delete goal images" on storage.objects;
+create policy "Couple can delete goal images"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'goal-images'
+    and public.is_whitelisted_couple()
+  );
