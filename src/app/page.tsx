@@ -693,7 +693,7 @@ function HomeDashboardContent() {
                 className="text-[11px]"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Baca Wins, Lessons &amp; Relationship sebelum merancang target baru
+                Baca Wins, Lessons &amp; Pola Hubungan sebelum merancang target baru
               </p>
             </div>
             <ArrowRight

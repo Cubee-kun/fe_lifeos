@@ -307,21 +307,39 @@ export const STATUS_META: Record<
 
 export const REFLECTION_CATEGORY_META: Record<
   ReflectionCategory,
-  { label: string; subtitle: string; color: string }
+  {
+    label: string;
+    fullTitle: string;
+    subtitle: string;
+    placeholder: string;
+    color: string;
+  }
 > = {
   wins: {
     label: "Wins",
-    subtitle: "Pencapaian & hal yang patut disyukuri di 2026",
+    fullTitle: "Kemenangan & Pencapaian (Wins)",
+    subtitle:
+      "Apa 3 hal terbaik yang berhasil kalian capai (baik secara individu maupun sebagai pasangan) di tahun 2026?",
+    placeholder:
+      "Contoh:\n• Pencapaian terbaik pertama di 2026...\n• Pencapaian terbaik kedua...\n• Pencapaian terbaik ketiga...",
     color: "#16a34a",
   },
   lessons: {
     label: "Lessons",
-    subtitle: "Tantangan, kegagalan & pelajaran berharga",
+    fullTitle: "Tantangan & Pelajaran (Lessons)",
+    subtitle:
+      "Rencana apa yang meleset atau kebiasaan buruk apa yang masih sering muncul? Apa penyebab utamanya?",
+    placeholder:
+      "Contoh:\n• Rencana yang belum tercapai atau kebiasaan buruk yang sering muncul...\n• Penyebab utamanya & pelajaran untuk 2027...",
     color: "#d97706",
   },
   relationship: {
-    label: "Relationship",
-    subtitle: "Komunikasi, kualitas waktu & dukungan pasangan",
+    label: "Pola Hubungan",
+    fullTitle: "Pola Hubungan",
+    subtitle:
+      "Bagaimana cara komunikasi dan dukungan kalian selama 2026? Hal apa yang ingin dipertahankan dan apa yang perlu diperbaiki di 2027?",
+    placeholder:
+      "Contoh:\n• Komunikasi & dukungan baik yang ingin dipertahankan...\n• Hal yang perlu diperbaiki bersama di 2027...",
     color: "#ec4899",
   },
 };
