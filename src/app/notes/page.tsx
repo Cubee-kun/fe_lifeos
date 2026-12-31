@@ -4,26 +4,32 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Pencil,
+  BookOpen,
   Pin,
   Plus,
   Search,
   Sparkles,
-  StickyNote,
   Trash2,
-  X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import {
+  createDefaultBookData,
+  extractJournalPreviewText,
+  InteractiveJournalBook,
+  parseJournalContent,
+  serializeJournalContent,
+  type JournalBookData,
+} from "@/components/InteractiveJournalBook";
 import { useLifeOs } from "@/context/LifeOsContext";
 import { useModuleCollection } from "@/hooks/useModuleCollection";
 import type { GoalScope, NoteItem } from "@/types/lifeos";
 
 const NOTE_CATEGORIES = [
-  "Umum",
+  "Jurnal Harian",
   "Date Plan",
   "Ide & Rencana",
   "Daftar Belanja",
-  "Jurnal Harian",
+  "Umum",
 ];
 
 function NotesContent() {
@@ -38,13 +44,10 @@ function NotesContent() {
 
   const [categoryFilter, setCategoryFilter] = useState("Semua");
   const [search, setSearch] = useState("");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<NoteItem | null>(null);
 
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [category, setCategory] = useState("Umum");
-  const [scope, setScope] = useState<GoalScope>("couple");
+  // Active note currently open in the 2-page interactive book (null = fresh spread)
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [draftSeed, setDraftSeed] = useState(0);
 
   const visibleNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -53,12 +56,14 @@ function NotesContent() {
         if (scopeFilter !== "all" && n.scope !== scopeFilter) return false;
         if (categoryFilter !== "Semua" && n.category !== categoryFilter)
           return false;
-        if (
-          q &&
-          !n.title.toLowerCase().includes(q) &&
-          !n.content.toLowerCase().includes(q)
-        ) {
-          return false;
+        if (q) {
+          const preview = extractJournalPreviewText(n.content).text;
+          if (
+            !n.title.toLowerCase().includes(q) &&
+            !preview.toLowerCase().includes(q)
+          ) {
+            return false;
+          }
         }
         return true;
       })
@@ -70,57 +75,64 @@ function NotesContent() {
       });
   }, [notes, scopeFilter, categoryFilter, search]);
 
-  const openCreate = () => {
-    setEditing(null);
-    setTitle("");
-    setContent("");
-    setCategory("Umum");
-    setScope(scopeFilter === "all" ? "couple" : scopeFilter);
-    setModalOpen(true);
+  const activeNote = useMemo(
+    () => (activeNoteId ? notes.find((n) => n.id === activeNoteId) ?? null : null),
+    [activeNoteId, notes]
+  );
+
+  const activeBookData = useMemo(
+    () =>
+      activeNote
+        ? parseJournalContent(activeNote.content)
+        : createDefaultBookData(),
+    // draftSeed forces fresh default data when user clicks "Halaman Baru"
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeNote, draftSeed]
+  );
+
+  const handleResetToNew = () => {
+    setActiveNoteId(null);
+    setDraftSeed((s) => s + 1);
   };
 
-  const openEdit = (note: NoteItem) => {
-    setEditing(note);
-    setTitle(note.title);
-    setContent(note.content);
-    setCategory(note.category);
-    setScope(note.scope);
-    setModalOpen(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
+  const handleSaveBook = async (payload: {
+    id: string | null;
+    title: string;
+    category: string;
+    scope: GoalScope;
+    data: JournalBookData;
+  }) => {
     const now = new Date().toISOString();
+    const serialized = serializeJournalContent(payload.data);
 
-    if (editing) {
-      await updateItem(editing.id, {
-        title: title.trim(),
-        content: content.trim(),
-        category,
-        scope,
+    if (payload.id) {
+      await updateItem(payload.id, {
+        title: payload.title,
+        category: payload.category,
+        scope: payload.scope,
+        content: serialized,
         updated_at: now,
       });
     } else {
-      await addItem({
+      const created = await addItem({
         id:
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : `note-${Date.now()}`,
         user_id: currentUser?.id ?? null,
-        scope,
-        category,
-        title: title.trim(),
-        content: content.trim(),
+        scope: payload.scope,
+        category: payload.category,
+        title: payload.title,
+        content: serialized,
         is_pinned: false,
         updated_at: now,
       });
+      setActiveNoteId(created.id);
     }
-    setModalOpen(false);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
@@ -128,23 +140,37 @@ function NotesContent() {
             className="text-2xl font-bold tracking-tight"
             style={{ color: "var(--text-primary)" }}
           >
-            Notes &amp; Jurnal
+            Notes &amp; Buku Jurnal
           </h1>
           <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            Simpan ide, daftar belanja, rencana kencan, dan catatan penting
-            berdua.
+            Tulis langsung di buku terbuka, pilih font favoritmu, dan tempel
+            stiker emoticon yang bisa digeser bebas.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={openCreate}
+          onClick={handleResetToNew}
           className="accent-btn inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shadow-sm"
         >
           <Plus className="h-4 w-4" />
-          <span>Buat Catatan Baru</span>
+          <span>Halaman Baru</span>
         </button>
       </div>
+
+      {/* Interactive 2-Page Open Book (Replaces empty state & always ready to write/decorate!) */}
+      <InteractiveJournalBook
+        key={activeNoteId ?? `fresh-${draftSeed}`}
+        activeNoteId={activeNoteId}
+        initialTitle={activeNote?.title ?? ""}
+        initialCategory={activeNote?.category ?? "Jurnal Harian"}
+        initialScope={
+          activeNote?.scope ?? (scopeFilter === "all" ? "couple" : scopeFilter)
+        }
+        initialData={activeBookData}
+        onSave={handleSaveBook}
+        onResetToNew={handleResetToNew}
+      />
 
       {/* Shortcut ke Evaluasi 2026 */}
       <Link
@@ -181,326 +207,189 @@ function NotesContent() {
         />
       </Link>
 
-      {/* Filter & Search Bar */}
-      <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {["Semua", ...NOTE_CATEGORIES].map((cat) => {
-            const active = categoryFilter === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className="cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition"
-                style={{
-                  backgroundColor: active
-                    ? "var(--accent-color)"
-                    : "var(--bg-primary)",
-                  color: active
-                    ? "var(--accent-contrast)"
-                    : "var(--text-secondary)",
-                  border: `1px solid ${active ? "var(--accent-color)" : "var(--border-subtle)"}`,
-                }}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full sm:w-56">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-            style={{ color: "var(--text-muted)" }}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari catatan..."
-            className="input-field w-full py-1.5 pr-3 pl-8 text-xs"
-          />
-        </div>
-      </div>
-
-      {/* Notes Grid */}
-      {visibleNotes.length === 0 ? (
-        <div
-          className="surface-card flex flex-col items-center justify-center rounded-3xl border-dashed p-10 text-center"
-          style={{ borderColor: "var(--border-strong)" }}
-        >
-          <StickyNote
-            className="mb-2 h-8 w-8"
-            style={{ color: "var(--text-muted)" }}
-          />
-          <p
-            className="text-sm font-bold"
-            style={{ color: "var(--text-primary)" }}
-          >
-            Belum ada catatan
-          </p>
-          <p
-            className="mt-1 text-xs"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            Klik tombol &ldquo;Buat Catatan Baru&rdquo; untuk menulis ide atau
-            jurnal pertamamu.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visibleNotes.map((note) => (
-            <article
-              key={note.id}
-              className="surface-card flex flex-col justify-between rounded-3xl p-4 sm:p-5"
-              style={{
-                borderColor: note.is_pinned
-                  ? "var(--accent-color)"
-                  : "var(--border-subtle)",
-              }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="accent-soft-badge rounded-md px-2 py-0.5 text-[10px] font-bold">
-                      {note.category}
-                    </span>
-                    <span
-                      className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-                      style={{
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {note.scope === "couple"
-                        ? "Kita"
-                        : note.scope === "me"
-                          ? "Aku"
-                          : "Kamu"}
-                    </span>
-                  </div>
-
+      {/* Saved Notes Shelf (muncul begitu ada catatan tersimpan) */}
+      {notes.length > 0 && (
+        <section className="space-y-4">
+          <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["Semua", ...NOTE_CATEGORIES].map((cat) => {
+                const active = categoryFilter === cat;
+                return (
                   <button
+                    key={cat}
                     type="button"
-                    onClick={() =>
-                      void updateItem(note.id, { is_pinned: !note.is_pinned })
-                    }
-                    className="cursor-pointer rounded-lg p-1.5 transition"
+                    onClick={() => setCategoryFilter(cat)}
+                    className="cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition"
                     style={{
-                      color: note.is_pinned
+                      backgroundColor: active
                         ? "var(--accent-color)"
-                        : "var(--text-muted)",
-                      backgroundColor: note.is_pinned
-                        ? "var(--accent-soft)"
-                        : "transparent",
-                    }}
-                    title={note.is_pinned ? "Lepas pin" : "Sematkan catatan"}
-                  >
-                    <Pin className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <h3
-                  className="mt-2.5 text-sm font-bold"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {note.title}
-                </h3>
-
-                {note.content && (
-                  <p
-                    className="mt-1.5 line-clamp-5 text-xs leading-relaxed whitespace-pre-wrap"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    {note.content}
-                  </p>
-                )}
-              </div>
-
-              <div
-                className="mt-4 flex items-center justify-between border-t pt-2.5 text-[10.5px]"
-                style={{ borderColor: "var(--border-subtle)" }}
-              >
-                <span style={{ color: "var(--text-muted)" }}>
-                  {new Date(note.updated_at).toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(note)}
-                    className="cursor-pointer rounded-lg p-1.5"
-                    style={{
-                      backgroundColor: "var(--bg-elevated)",
-                      color: "var(--text-secondary)",
+                        : "var(--bg-primary)",
+                      color: active
+                        ? "var(--accent-contrast)"
+                        : "var(--text-secondary)",
+                      border: `1px solid ${active ? "var(--accent-color)" : "var(--border-subtle)"}`,
                     }}
                   >
-                    <Pencil className="h-3 w-3" />
+                    {cat}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteItem(note.id)}
-                    className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      {/* Modal Tambah / Edit Catatan */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          onClick={() => setModalOpen(false)}
-        >
-          <div
-            className="surface-card w-full max-w-lg rounded-t-3xl p-5 sm:rounded-3xl sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3
-                className="text-base font-bold"
-                style={{ color: "var(--text-primary)" }}
-              >
-                {editing ? "Edit Catatan" : "Catatan Baru"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="cursor-pointer rounded-xl p-2"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                <X className="h-4 w-4" />
-              </button>
+                );
+              })}
             </div>
 
-            <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-              <div>
-                <label
-                  className="mb-1 block text-xs font-bold"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Judul Catatan *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Misal: Wishlist Kafe & Date Ideas 2027"
-                  className="input-field w-full px-3.5 py-2 text-sm"
-                />
-              </div>
+            <div className="relative w-full sm:w-56">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: "var(--text-muted)" }}
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari di rak catatan..."
+                className="input-field w-full py-1.5 pr-3 pl-8 text-xs"
+              />
+            </div>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    className="mb-1 block text-xs font-bold"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Kategori
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="input-field w-full px-3 py-2 text-xs font-semibold"
-                  >
-                    {NOTE_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleNotes.map((note) => {
+              const preview = extractJournalPreviewText(note.content);
+              const isOpened = note.id === activeNoteId;
 
-                <div>
-                  <label
-                    className="mb-1 block text-xs font-bold"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Kepemilikan
-                  </label>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(
-                      [
-                        { id: "me", label: "Aku" },
-                        { id: "partner", label: "Kamu" },
-                        { id: "couple", label: "Kita" },
-                      ] as const
-                    ).map((s) => {
-                      const active = scope === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setScope(s.id)}
-                          className="cursor-pointer rounded-xl py-2 text-[11px] font-bold"
-                          style={{
-                            backgroundColor: active
-                              ? "var(--accent-color)"
-                              : "var(--bg-primary)",
-                            color: active
-                              ? "var(--accent-contrast)"
-                              : "var(--text-secondary)",
-                            border: "1px solid var(--border-subtle)",
-                          }}
-                        >
-                          {s.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  className="mb-1 block text-xs font-bold"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Isi Catatan
-                </label>
-                <textarea
-                  rows={6}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Tulis catatan lengkap di sini..."
-                  className="input-field w-full resize-none px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="cursor-pointer rounded-xl px-4 py-2 text-xs font-bold"
+              return (
+                <article
+                  key={note.id}
+                  onClick={() => {
+                    setActiveNoteId(note.id);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="surface-card flex cursor-pointer flex-col justify-between rounded-3xl p-4 transition hover:-translate-y-0.5 sm:p-5"
                   style={{
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-secondary)",
+                    borderColor: isOpened
+                      ? "var(--accent-color)"
+                      : note.is_pinned
+                        ? "var(--accent-border)"
+                        : "var(--border-subtle)",
+                    borderWidth: isOpened ? "2px" : "1px",
                   }}
                 >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="accent-btn cursor-pointer rounded-xl px-5 py-2 text-xs font-bold"
-                >
-                  Simpan Catatan
-                </button>
-              </div>
-            </form>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="accent-soft-badge rounded-md px-2 py-0.5 text-[10px] font-bold">
+                          {note.category}
+                        </span>
+                        <span
+                          className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: "var(--bg-elevated)",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          {note.scope === "couple"
+                            ? "Kita"
+                            : note.scope === "me"
+                              ? "Aku"
+                              : "Kamu"}
+                        </span>
+                        {isOpened && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <BookOpen className="h-2.5 w-2.5" /> Dibuka
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void updateItem(note.id, {
+                            is_pinned: !note.is_pinned,
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg p-1.5 transition"
+                        style={{
+                          color: note.is_pinned
+                            ? "var(--accent-color)"
+                            : "var(--text-muted)",
+                          backgroundColor: note.is_pinned
+                            ? "var(--accent-soft)"
+                            : "transparent",
+                        }}
+                        title={note.is_pinned ? "Lepas pin" : "Sematkan"}
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <h3
+                      className="mt-2.5 text-sm font-bold"
+                      style={{
+                        color: "var(--text-primary)",
+                        fontFamily: preview.fontFamily,
+                      }}
+                    >
+                      {note.title}
+                    </h3>
+
+                    {preview.text && (
+                      <p
+                        className="mt-1.5 line-clamp-3 text-xs leading-relaxed whitespace-pre-wrap"
+                        style={{
+                          color: "var(--text-secondary)",
+                          fontFamily: preview.fontFamily,
+                        }}
+                      >
+                        {preview.text}
+                      </p>
+                    )}
+
+                    {preview.stickers.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                        {preview.stickers.slice(0, 6).map((s) => (
+                          <span
+                            key={s.id}
+                            className="rounded-md px-1.5 py-0.5 text-xs"
+                            style={{ backgroundColor: "var(--bg-elevated)" }}
+                          >
+                            {s.content}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    className="mt-4 flex items-center justify-between border-t pt-2.5 text-[10.5px]"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <span style={{ color: "var(--text-muted)" }}>
+                      {new Date(note.updated_at).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        await deleteItem(note.id);
+                        if (activeNoteId === note.id) {
+                          handleResetToNew();
+                        }
+                      }}
+                      className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                      title="Hapus catatan"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
