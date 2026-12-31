@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Check,
   Database,
+  Image as ImageIcon,
   Loader2,
   LogOut,
   Monitor,
@@ -19,9 +20,12 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { NavIconView } from "@/components/NavIconView";
 import {
+  getBackdropClarity,
   is3dBackdropEnabled,
   set3dBackdropEnabled,
+  setBackdropClarity,
 } from "@/components/ThemeBackdrop";
+import { WebpImageUploader } from "@/components/WebpImageUploader";
 import { useLifeOs } from "@/context/LifeOsContext";
 import {
   THEME_PRESETS,
@@ -58,10 +62,12 @@ function SettingsContent() {
   const [activeIconTab, setActiveIconTab] = useState<NavKey>("home");
   const [customEmojiInput, setCustomEmojiInput] = useState("");
   const [enable3dBg, setEnable3dBg] = useState(true);
+  const [bgClarity, setBgClarity] = useState(80);
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     setEnable3dBg(is3dBackdropEnabled());
+    setBgClarity(getBackdropClarity());
   }, []);
 
   useEffect(() => {
@@ -113,6 +119,19 @@ function SettingsContent() {
 
   const handleSelectIconPack = (icons: typeof DEFAULT_NAV_ICONS) => {
     void updateThemePreferences({ nav_icons: icons }, { immediate: true });
+  };
+
+  const handleCustomBgChange = (url: string | null) => {
+    if (url && !enable3dBg) {
+      setEnable3dBg(true);
+      set3dBackdropEnabled(true);
+    }
+    void updateThemePreferences({ custom_bg_url: url }, { immediate: true });
+  };
+
+  const handleBgClarityChange = (next: number) => {
+    setBgClarity(next);
+    setBackdropClarity(next);
   };
 
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -194,10 +213,51 @@ function SettingsContent() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left: Controls */}
         <div className="space-y-5 lg:col-span-7">
-          {/* 1. Theme Mode Selector */}
+          {/* 1. Profile (Paling Atas) */}
+          <section className="surface-card rounded-3xl p-5 sm:p-6">
+            <h2
+              className="text-sm font-extrabold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Profil Pengguna
+            </h2>
+            <form
+              onSubmit={(e) => void handleProfileSave(e)}
+              className="mt-3 space-y-3"
+            >
+              <div>
+                <label
+                  className="mb-1 block text-xs font-bold"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Nama Tampilan
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="input-field w-full px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  Email: {currentUser.email}
+                </span>
+                <button
+                  type="submit"
+                  className="accent-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                >
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>{savedNotice ? "Tersimpan!" : "Simpan Profil"}</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* 2. Theme Mode Selector */}
           <section className="surface-card rounded-3xl p-5 sm:p-6">
             <h2
               className="text-sm font-extrabold"
@@ -399,6 +459,96 @@ function SettingsContent() {
                 />
               </div>
             </div>
+          </section>
+
+          {/* 2b. Custom Background Image Uploader (Foto Sendiri + Frame Positioning) */}
+          <section className="surface-card rounded-3xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ImageIcon
+                  className="h-4.5 w-4.5"
+                  style={{ color: "var(--accent-color)" }}
+                />
+                <h2
+                  className="text-sm font-bold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Background Kustom (Gambar Sendiri)
+                </h2>
+              </div>
+
+              {currentUser.custom_bg_url && (
+                <button
+                  type="button"
+                  onClick={() => handleCustomBgChange(null)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold transition hover:opacity-85"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Pakai Tema 3D Bawaan</span>
+                </button>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+              Unggah foto pasangan, pemandangan, atau wallpaper favoritmu sebagai
+              latar belakang aplikasi. Bisa langsung geser &amp; zoom posisi
+              fotonya di dalam frame.
+            </p>
+
+            <div className="mt-4">
+              <WebpImageUploader
+                value={currentUser.custom_bg_url ?? null}
+                onChange={handleCustomBgChange}
+                label="Foto Latar Belakang Pribadi (Auto WebP HD)"
+                maxWidth={1600}
+                emptyTitle="Unggah Gambar Background Sendiri"
+                emptySubtitle="JPG, PNG, HEIC — bisa atur posisi & zoom frame, otomatis kompres ke .webp"
+              />
+            </div>
+
+            {currentUser.custom_bg_url && (
+              <div
+                className="mt-3.5 space-y-2 rounded-2xl p-3.5"
+                style={{
+                  backgroundColor: "var(--bg-primary)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span style={{ color: "var(--text-secondary)" }}>
+                    Kejelasan Gambar Background
+                  </span>
+                  <span
+                    className="tabular-nums"
+                    style={{ color: "var(--accent-color)" }}
+                  >
+                    {bgClarity}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={30}
+                  max={100}
+                  step={5}
+                  value={bgClarity}
+                  onChange={(e) =>
+                    handleBgClarityChange(Number(e.target.value))
+                  }
+                  className="h-1.5 w-full cursor-pointer accent-[var(--accent-color)]"
+                />
+                <div
+                  className="flex justify-between text-[10px]"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <span>Lembut (Fokus Teks)</span>
+                  <span>Seimbang</span>
+                  <span>Jelas Penuh</span>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* 3. Custom Sidebar / Bottom Nav Icons */}
@@ -645,51 +795,10 @@ function SettingsContent() {
               </div>
             </div>
           </section>
-
-          {/* 4. Profile */}
-          <section className="surface-card rounded-3xl p-5 sm:p-6">
-            <h2
-              className="text-sm font-extrabold"
-              style={{ color: "var(--text-primary)" }}
-            >
-              Profil Pengguna
-            </h2>
-            <form
-              onSubmit={(e) => void handleProfileSave(e)}
-              className="mt-3 space-y-3"
-            >
-              <div>
-                <label
-                  className="mb-1 block text-xs font-bold"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  Nama Tampilan
-                </label>
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="input-field w-full px-3.5 py-2 text-sm"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  Email: {currentUser.email}
-                </span>
-                <button
-                  type="submit"
-                  className="accent-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-                >
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>{savedNotice ? "Tersimpan!" : "Simpan Profil"}</span>
-                </button>
-              </div>
-            </form>
-          </section>
         </div>
 
-        {/* Right: Live Preview Card & System Status */}
-        <div className="space-y-5 lg:col-span-5">
+        {/* Right: Frozen / Sticky Live Preview Card & System Status */}
+        <div className="space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-0.5">
           {/* Live Preview Card */}
           <section className="surface-card rounded-3xl p-5 sm:p-6">
             <div className="mb-3 flex items-center justify-between">

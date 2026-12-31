@@ -15,6 +15,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { GoalFormModal } from "@/components/GoalFormModal";
 import { useLifeOs, type QuickScopeFilter } from "@/context/LifeOsContext";
+import { getImageObjectPosition } from "@/lib/convertToWebp";
 import {
   DREAM_META,
   PRIORITY_META,
@@ -291,13 +292,16 @@ function GoalsRoadmapContent() {
                 key={goal.id}
                 className="surface-card flex flex-col justify-between overflow-hidden rounded-3xl transition hover:-translate-y-0.5"
               >
-                {/* Optional Vision Board WebP Image */}
+                {/* Optional Vision Board WebP Image (ikuti rasio potret/landscape, anti penyet) */}
                 {goal.image_url && (
-                  <div className="aspect-[16/9] w-full overflow-hidden bg-black/5">
+                  <div className="flex max-h-72 w-full items-center justify-center overflow-hidden bg-black/5">
                     <img
                       src={goal.image_url}
                       alt={goal.title}
-                      className="h-full w-full object-cover"
+                      className="max-h-72 w-full object-cover"
+                      style={{
+                        objectPosition: getImageObjectPosition(goal.image_url),
+                      }}
                     />
                   </div>
                 )}

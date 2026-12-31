@@ -29,11 +29,13 @@ create table if not exists public.profiles (
   theme_mode text not null check (theme_mode in ('light', 'dark', 'system')) default 'system',
   accent_color text not null default '#6366f1',
   nav_icons jsonb,
+  custom_bg_url text,
   created_at timestamptz not null default now()
 );
 
--- Tambah kolom nav_icons jika tabel profiles sudah dibuat sebelumnya
+-- Tambah kolom nav_icons & custom_bg_url jika tabel profiles sudah dibuat sebelumnya
 alter table public.profiles add column if not exists nav_icons jsonb;
+alter table public.profiles add column if not exists custom_bg_url text;
 
 -- 3. Tabel reflections_2026
 create table if not exists public.reflections_2026 (

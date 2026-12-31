@@ -40,6 +40,7 @@ export interface UserProfile {
   theme_mode: ThemeMode;
   accent_color: string;
   nav_icons?: NavIconPrefs | null;
+  custom_bg_url?: string | null;
   created_at: string;
 }
 

@@ -136,10 +136,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip md:flex-row">
-      {/* Interactive 3D Scenic Wallpaper + Theme-Matched Falling Petals & Particles */}
+      {/* Interactive 3D Scenic Wallpaper OR Custom User Background */}
       <ThemeBackdrop
         accentColor={currentUser.accent_color}
         resolvedTheme={resolvedTheme}
+        customBgUrl={currentUser.custom_bg_url}
       />
 
       {/* ================= DESKTOP FLOATING THEME SIDEBAR (>= 768px) ================= */}

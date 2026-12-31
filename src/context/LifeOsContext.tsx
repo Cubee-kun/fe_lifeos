@@ -82,6 +82,7 @@ interface LifeOsContextValue {
       accent_color?: string;
       display_name?: string;
       nav_icons?: NavIconPrefs;
+      custom_bg_url?: string | null;
     },
     options?: { immediate?: boolean }
   ) => Promise<boolean>;
@@ -456,10 +457,21 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
 
         let profile: UserProfile;
         if (existingProfile) {
-          const dbProfile = existingProfile as UserProfile;
+          const dbProfile = existingProfile as UserProfile & {
+            nav_icons?: (NavIconPrefs & { _custom_bg_url?: string | null }) | null;
+          };
           const mergedIcons = resolveNavIcons(
             dbProfile.nav_icons ?? localCachedTheme?.nav_icons
           );
+          const embeddedCustomBg =
+            typeof dbProfile.nav_icons?._custom_bg_url === "string"
+              ? dbProfile.nav_icons._custom_bg_url
+              : null;
+          const resolvedCustomBg =
+            dbProfile.custom_bg_url ??
+            embeddedCustomBg ??
+            localCachedTheme?.custom_bg_url ??
+            null;
           profile = {
             ...dbProfile,
             role: resolvePartnerRole(dbProfile.email || email, dbProfile.role),
@@ -469,11 +481,13 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
               dbProfile.accent_color || localCachedTheme?.accent_color || "#6366f1"
             ),
             nav_icons: mergedIcons,
+            custom_bg_url: resolvedCustomBg,
           };
           saveLocalThemePrefs(profile.id, {
             theme_mode: profile.theme_mode,
             accent_color: profile.accent_color,
             nav_icons: mergedIcons,
+            custom_bg_url: resolvedCustomBg,
           });
         } else {
           const { count } = await sb
@@ -503,15 +517,27 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             theme_mode: defaultMode,
             accent_color: defaultAccent,
             nav_icons: defaultIcons,
+            custom_bg_url: localCachedTheme?.custom_bg_url ?? null,
             created_at: new Date().toISOString(),
           };
           const { error: upsertErr } = await sb
             .from("profiles")
             .upsert(newProfile, { onConflict: "id" });
-          if (upsertErr && upsertErr.message.includes("nav_icons")) {
-            const { nav_icons: _omit, ...withoutIcons } = newProfile;
+          if (
+            upsertErr &&
+            (upsertErr.message.includes("nav_icons") ||
+              upsertErr.message.includes("custom_bg_url"))
+          ) {
+            const {
+              nav_icons: _omit,
+              custom_bg_url: _omitBg,
+              ...withoutExtras
+            } = newProfile;
             void _omit;
-            await sb.from("profiles").upsert(withoutIcons, { onConflict: "id" });
+            void _omitBg;
+            await sb
+              .from("profiles")
+              .upsert(withoutExtras, { onConflict: "id" });
           }
           profile = newProfile;
         }
@@ -653,17 +679,33 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         accent_color: profile.accent_color,
       };
 
-      let { error } = await sb
-        .from("profiles")
-        .upsert(
+      const iconsWithBgFallback = {
+        ...resolveNavIcons(profile.nav_icons),
+        _custom_bg_url: profile.custom_bg_url ?? null,
+      };
+
+      let { error } = await sb.from("profiles").upsert(
+        {
+          ...basePayload,
+          nav_icons: iconsWithBgFallback,
+          custom_bg_url: profile.custom_bg_url ?? null,
+        },
+        { onConflict: "id" }
+      );
+
+      // Jika kolom custom_bg_url belum dibuat di DB, tetap simpan ke nav_icons JSONB!
+      if (error && error.message.toLowerCase().includes("custom_bg_url")) {
+        const retryWithJson = await sb.from("profiles").upsert(
           {
             ...basePayload,
-            nav_icons: resolveNavIcons(profile.nav_icons),
+            nav_icons: iconsWithBgFallback,
           },
           { onConflict: "id" }
         );
+        error = retryWithJson.error;
+      }
 
-      // Jika kolom nav_icons belum ditambahkan di Supabase DB, tetap simpan tema & warna!
+      // Jika kolom nav_icons juga belum ada di DB, tetap simpan tema & warna!
       if (error && error.message.toLowerCase().includes("nav_icons")) {
         const retry = await sb
           .from("profiles")
@@ -699,6 +741,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         accent_color?: string;
         display_name?: string;
         nav_icons?: NavIconPrefs;
+        custom_bg_url?: string | null;
       },
       options?: { immediate?: boolean }
     ): Promise<boolean> => {
@@ -717,6 +760,9 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         ...(prefs.nav_icons
           ? { nav_icons: resolveNavIcons(prefs.nav_icons) }
           : {}),
+        ...("custom_bg_url" in prefs
+          ? { custom_bg_url: prefs.custom_bg_url ?? null }
+          : {}),
       };
 
       // 1. Update ref, React state, DOM CSS variables, dan localStorage segera
@@ -729,6 +775,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
         theme_mode: updated.theme_mode,
         accent_color: updated.accent_color,
         nav_icons: resolveNavIcons(updated.nav_icons),
+        custom_bg_url: updated.custom_bg_url ?? null,
       });
 
       // 2. Simpan ke Supabase (debounce untuk drag color picker, langsung untuk klik tombol)

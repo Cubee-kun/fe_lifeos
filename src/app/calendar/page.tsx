@@ -27,6 +27,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { WebpImageUploader } from "@/components/WebpImageUploader";
 import { useLifeOs } from "@/context/LifeOsContext";
+import { getImageObjectPosition } from "@/lib/convertToWebp";
 import {
   buildGoogleCalendarUrl,
   downloadIcsFile,
@@ -1019,11 +1020,14 @@ function CalendarAndVisionContent() {
                   key={v.id}
                   className="surface-card overflow-hidden rounded-3xl"
                 >
-                  <div className="aspect-[16/10] w-full overflow-hidden bg-black/5">
+                  <div className="flex max-h-72 w-full items-center justify-center overflow-hidden bg-black/5">
                     <img
                       src={v.imageUrl}
                       alt={v.title}
-                      className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                      className="max-h-72 w-full object-cover transition duration-300 hover:scale-105"
+                      style={{
+                        objectPosition: getImageObjectPosition(v.imageUrl),
+                      }}
                     />
                   </div>
                   <div className="p-4">
@@ -1069,7 +1073,7 @@ function CalendarAndVisionContent() {
             {/* Optional WebP preview */}
             {(selectedItem.event?.image_url ||
               selectedItem.goal?.image_url) && (
-              <div className="aspect-[16/9] w-full overflow-hidden bg-black/10">
+              <div className="flex max-h-80 w-full items-center justify-center overflow-hidden bg-black/10">
                 <img
                   src={
                     selectedItem.event?.image_url ||
@@ -1077,7 +1081,13 @@ function CalendarAndVisionContent() {
                     ""
                   }
                   alt={selectedItem.title}
-                  className="h-full w-full object-cover"
+                  className="max-h-80 w-auto max-w-full object-contain"
+                  style={{
+                    objectPosition: getImageObjectPosition(
+                      selectedItem.event?.image_url ||
+                        selectedItem.goal?.image_url
+                    ),
+                  }}
                 />
               </div>
             )}

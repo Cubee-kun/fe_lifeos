@@ -62,6 +62,7 @@ export interface LocalThemePrefs {
   theme_mode: ThemeMode;
   accent_color: string;
   nav_icons?: NavIconPrefs;
+  custom_bg_url?: string | null;
   updatedAt: number;
 }
 
@@ -74,6 +75,7 @@ export function saveLocalThemePrefs(
     theme_mode: ThemeMode;
     accent_color: string;
     nav_icons?: NavIconPrefs | null;
+    custom_bg_url?: string | null;
   }
 ): void {
   if (typeof window === "undefined") return;
@@ -82,6 +84,7 @@ export function saveLocalThemePrefs(
       theme_mode: prefs.theme_mode,
       accent_color: normalizeHex(prefs.accent_color),
       ...(prefs.nav_icons ? { nav_icons: prefs.nav_icons } : {}),
+      custom_bg_url: prefs.custom_bg_url ?? null,
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(
@@ -107,6 +110,7 @@ export function readLocalThemePrefs(userId?: string): LocalThemePrefs | null {
       theme_mode: parsed.theme_mode,
       accent_color: normalizeHex(parsed.accent_color),
       ...(parsed.nav_icons ? { nav_icons: parsed.nav_icons } : {}),
+      custom_bg_url: parsed.custom_bg_url ?? null,
       updatedAt: parsed.updatedAt ?? 0,
     };
   } catch {
