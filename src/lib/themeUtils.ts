@@ -1,4 +1,8 @@
-import type { NavIconPrefs, ThemeMode } from "@/types/lifeos";
+import {
+  THEME_PRESETS,
+  type NavIconPrefs,
+  type ThemeMode,
+} from "@/types/lifeos";
 
 export function normalizeHex(hex: string): string {
   const cleaned = hex.trim().replace(/^#/, "");
@@ -15,7 +19,7 @@ export function normalizeHex(hex: string): string {
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
     return `#${cleaned.toLowerCase()}`;
   }
-  return "#6366f1";
+  return "#1f6a56";
 }
 
 export function hexToRgb(hex: string): { r: number; g: number; b: number } {
@@ -27,10 +31,31 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   };
 }
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return (
+    "#" +
+    [clamp(r), clamp(g), clamp(b)]
+      .map((n) => n.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const w = Math.max(0, Math.min(1, weightB));
+  return rgbToHex(
+    a.r * (1 - w) + b.r * w,
+    a.g * (1 - w) + b.g * w,
+    a.b * (1 - w) + b.b * w
+  );
+}
+
 export function getAccentContrastColor(hex: string): "#ffffff" | "#0f172a" {
   const { r, g, b } = hexToRgb(hex);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? "#0f172a" : "#ffffff";
+  return luminance > 0.64 ? "#0f172a" : "#ffffff";
 }
 
 export interface LocalThemePrefs {
@@ -97,6 +122,36 @@ export function applyThemeToDocument(
   const { r, g, b } = hexToRgb(validAccent);
   const contrast = getAccentContrastColor(validAccent);
 
+  const matchedPreset = THEME_PRESETS.find(
+    (p) => p.hex.toLowerCase() === validAccent.toLowerCase()
+  );
+
+  // Turunkan warna sidebar, kanvas atmosferik, dan aksen secara harmonis dari preset atau custom hex
+  const sidebarStart = matchedPreset
+    ? matchedPreset.sidebarStart
+    : mixHex(validAccent, "#0f172a", 0.25);
+  const sidebarEnd = matchedPreset
+    ? matchedPreset.sidebarEnd
+    : mixHex(validAccent, "#070b12", 0.56);
+
+  const lightCanvasA = matchedPreset
+    ? matchedPreset.lightCanvasA
+    : mixHex("#ffffff", validAccent, 0.05);
+  const lightCanvasB = matchedPreset
+    ? matchedPreset.lightCanvasB
+    : mixHex("#f8fafc", validAccent, 0.14);
+
+  const darkCanvasA = matchedPreset
+    ? matchedPreset.darkCanvasA
+    : mixHex("#090d14", validAccent, 0.12);
+  const darkCanvasB = matchedPreset
+    ? matchedPreset.darkCanvasB
+    : mixHex("#0f172a", validAccent, 0.22);
+
+  const sidebarHighlight = matchedPreset
+    ? matchedPreset.highlight
+    : mixHex(validAccent, "#ffffff", 0.72);
+
   const prefersDark =
     typeof window !== "undefined" &&
     window.matchMedia &&
@@ -108,25 +163,42 @@ export function applyThemeToDocument(
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.setAttribute("data-theme", resolved);
+
     root.style.setProperty("--accent-color", validAccent);
     root.style.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
     root.style.setProperty("--accent-contrast", contrast);
-    root.style.setProperty(
-      "--accent-soft",
-      resolved === "dark"
-        ? `rgba(${r}, ${g}, ${b}, 0.18)`
-        : `rgba(${r}, ${g}, ${b}, 0.11)`
-    );
-    root.style.setProperty(
-      "--accent-border",
-      resolved === "dark"
-        ? `rgba(${r}, ${g}, ${b}, 0.42)`
-        : `rgba(${r}, ${g}, ${b}, 0.28)`
-    );
+    root.style.setProperty("--sidebar-start", sidebarStart);
+    root.style.setProperty("--sidebar-end", sidebarEnd);
+    root.style.setProperty("--sidebar-highlight", sidebarHighlight);
+
+    if (resolved === "dark") {
+      root.style.setProperty("--bg-canvas-a", darkCanvasA);
+      root.style.setProperty("--bg-canvas-b", darkCanvasB);
+      root.style.setProperty("--bg-primary", mixHex(darkCanvasB, "#1e293b", 0.45));
+      root.style.setProperty(
+        "--bg-surface",
+        `rgba(${hexToRgb(mixHex(darkCanvasB, "#1e293b", 0.55)).r}, ${hexToRgb(mixHex(darkCanvasB, "#1e293b", 0.55)).g}, ${hexToRgb(mixHex(darkCanvasB, "#1e293b", 0.55)).b}, 0.84)`
+      );
+      root.style.setProperty("--bg-elevated", mixHex(darkCanvasB, "#334155", 0.55));
+      root.style.setProperty("--border-subtle", `rgba(${r}, ${g}, ${b}, 0.26)`);
+      root.style.setProperty("--border-strong", `rgba(${r}, ${g}, ${b}, 0.44)`);
+      root.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${b}, 0.22)`);
+      root.style.setProperty("--accent-border", `rgba(${r}, ${g}, ${b}, 0.48)`);
+    } else {
+      root.style.setProperty("--bg-canvas-a", lightCanvasA);
+      root.style.setProperty("--bg-canvas-b", lightCanvasB);
+      root.style.setProperty("--bg-primary", "rgba(255, 255, 255, 0.72)");
+      root.style.setProperty("--bg-surface", "rgba(255, 255, 255, 0.84)");
+      root.style.setProperty("--bg-elevated", `rgba(${r}, ${g}, ${b}, 0.08)`);
+      root.style.setProperty("--border-subtle", `rgba(${r}, ${g}, ${b}, 0.16)`);
+      root.style.setProperty("--border-strong", `rgba(${r}, ${g}, ${b}, 0.30)`);
+      root.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${b}, 0.13)`);
+      root.style.setProperty("--accent-border", `rgba(${r}, ${g}, ${b}, 0.32)`);
+    }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", validAccent);
+      metaTheme.setAttribute("content", sidebarStart);
     }
   }
 

@@ -26,13 +26,14 @@ import {
 } from "@/types/lifeos";
 import { normalizeHex } from "@/lib/themeUtils";
 import {
+  ALL_NAV_KEYS,
   DEFAULT_NAV_ICONS,
   NAV_ICON_PACKS,
   NAV_MENU_OPTIONS,
   resolveNavIcons,
 } from "@/lib/navIcons";
 
-const NAV_KEYS: NavKey[] = ["home", "goals", "calendar", "reflect", "settings"];
+const NAV_KEYS: NavKey[] = ALL_NAV_KEYS;
 
 function SettingsContent() {
   const {
@@ -249,11 +250,12 @@ function SettingsContent() {
               </h2>
             </div>
             <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
-              Ubah warna tombol, highlight, dan progress bar sesuai seleramu.
+              Ubah seluruh suasana sidebar, kanvas latar belakang, tombol, dan
+              progress bar secara interaktif.
             </p>
 
-            {/* 6 Preset Palettes */}
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {/* 7 Interactive Atmospheric Theme Presets */}
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {THEME_PRESETS.map((preset) => {
                 const active =
                   currentUser.accent_color.toLowerCase() ===
@@ -263,31 +265,65 @@ function SettingsContent() {
                     key={preset.id}
                     type="button"
                     onClick={() => handlePresetClick(preset.hex)}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-2xl p-3 text-left transition"
+                    className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl text-left transition hover:-translate-y-0.5"
                     style={{
                       backgroundColor: "var(--bg-primary)",
-                      border: `1.5px solid ${active ? preset.hex : "var(--border-subtle)"}`,
+                      border: `2px solid ${active ? preset.hex : "var(--border-subtle)"}`,
                     }}
                   >
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
-                      style={{ backgroundColor: preset.hex }}
+                    {/* Mini Atmospheric Sidebar + Canvas Preview */}
+                    <div
+                      className="flex h-14 w-full items-center gap-1.5 p-2"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.lightCanvasA} 0%, ${preset.lightCanvasB} 100%)`,
+                      }}
                     >
-                      {active && <Check className="h-4 w-4" />}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className="truncate text-xs font-extrabold"
-                        style={{ color: "var(--text-primary)" }}
+                      <div
+                        className="flex h-full w-10 flex-col justify-between rounded-lg p-1.5 shadow-xs"
+                        style={{
+                          background: `linear-gradient(168deg, ${preset.sidebarStart} 0%, ${preset.sidebarEnd} 100%)`,
+                        }}
                       >
-                        {preset.name}
-                      </p>
-                      <p
-                        className="truncate text-[10px]"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {preset.description}
-                      </p>
+                        <div className="h-1 w-4 rounded-full bg-white/60" />
+                        <div className="h-1.5 w-full rounded-sm bg-white" />
+                        <div className="h-1 w-5 rounded-full bg-white/40" />
+                      </div>
+                      <div className="flex flex-1 flex-col gap-1">
+                        <div className="h-3 w-12 rounded-md bg-white/85 shadow-2xs" />
+                        <div className="flex gap-1">
+                          <div className="h-4 flex-1 rounded-md bg-white/85" />
+                          <div
+                            className="h-4 w-5 rounded-md"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                        </div>
+                      </div>
+                      <span className="text-base">{preset.emoji}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 px-3 py-2">
+                      <div className="min-w-0">
+                        <p
+                          className="truncate text-xs font-bold"
+                          style={{ color: "var(--text-primary)" }}
+                        >
+                          {preset.name}
+                        </p>
+                        <p
+                          className="truncate text-[10px]"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          {preset.description}
+                        </p>
+                      </div>
+                      {active && (
+                        <span
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white"
+                          style={{ backgroundColor: preset.hex }}
+                        >
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
@@ -359,7 +395,7 @@ function SettingsContent() {
             </div>
             <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
               Pilih paket ikon / emoticon instan atau ubah ikon tiap menu satu
-              per satu (100 pilihan + emoji bebas).
+              per satu (10 menu × 20 pilihan + emoji bebas).
             </p>
 
             {/* Quick Icon & Emoticon Packs */}
@@ -386,7 +422,7 @@ function SettingsContent() {
                     }}
                   >
                     <div className="flex items-center gap-1.5">
-                      {NAV_KEYS.slice(0, 4).map((k) => (
+                      {NAV_KEYS.slice(0, 5).map((k) => (
                         <NavIconView
                           key={k}
                           menuKey={k}
@@ -700,7 +736,7 @@ function SettingsContent() {
                 </button>
               </div>
 
-              {/* Mini Navigation Bar Preview */}
+              {/* Mini Navigation Bar Preview (All 10 Menus) */}
               <div
                 className="mt-4 grid grid-cols-5 gap-1 rounded-2xl p-1.5"
                 style={{
@@ -713,7 +749,7 @@ function SettingsContent() {
                   return (
                     <div
                       key={key}
-                      className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[9.5px] font-bold"
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[9px] font-bold"
                       style={{
                         backgroundColor: isActive
                           ? "var(--accent-soft)"
@@ -727,9 +763,11 @@ function SettingsContent() {
                         menuKey={key}
                         navIcons={currentNavIcons}
                         className="h-3.5 w-3.5"
-                        emojiClassName="text-[14px] leading-none"
+                        emojiClassName="text-[13px] leading-none"
                       />
-                      <span>{NAV_MENU_OPTIONS[key].label}</span>
+                      <span className="truncate">
+                        {NAV_MENU_OPTIONS[key].label}
+                      </span>
                     </div>
                   );
                 })}

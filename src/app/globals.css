@@ -5,38 +5,48 @@
 }
 
 /* =====================================================================
-   Dynamic Theming System — DESIGN.md Section 1
-   Tailwind CSS + CSS Custom Properties untuk real-time theme & accent
+   Interactive Atmospheric Theming System — LifeOS DREAM 2027
+   Mendukung Hijau Emerald, Merah Maroon, Sakura, Ocean, Lavender, Autumn,
+   serta warna kustom hex dengan efek kaca frosted & floating sidebar.
    ===================================================================== */
 :root {
-  --bg-primary: #ffffff;
-  --bg-surface: #f8fafc;
-  --bg-elevated: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --accent-color: #6366f1;
-  --accent-rgb: 99, 102, 241;
+  --bg-canvas-a: #f4f6ea;
+  --bg-canvas-b: #dfece5;
+  --bg-primary: rgba(255, 255, 255, 0.72);
+  --bg-surface: rgba(255, 255, 255, 0.84);
+  --bg-elevated: rgba(31, 106, 86, 0.08);
+  --border-subtle: rgba(31, 106, 86, 0.16);
+  --border-strong: rgba(31, 106, 86, 0.30);
+  --text-primary: #132a24;
+  --text-secondary: #415c54;
+  --text-muted: #768f87;
+  --accent-color: #1f6a56;
+  --accent-rgb: 31, 106, 86;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(99, 102, 241, 0.11);
-  --accent-border: rgba(99, 102, 241, 0.28);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.04);
+  --accent-soft: rgba(31, 106, 86, 0.13);
+  --accent-border: rgba(31, 106, 86, 0.32);
+  --sidebar-start: #2a6052;
+  --sidebar-end: #153b32;
+  --sidebar-highlight: #e5d3a3;
+  --shadow-card:
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    0 10px 28px rgba(var(--accent-rgb), 0.07);
 }
 
 [data-theme="dark"] {
-  --bg-primary: #0f172a;
-  --bg-surface: #1e293b;
-  --bg-elevated: #273449;
-  --border-subtle: #334155;
-  --border-strong: #475569;
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --accent-soft: rgba(var(--accent-rgb), 0.18);
-  --accent-border: rgba(var(--accent-rgb), 0.42);
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --bg-canvas-a: #0b1a16;
+  --bg-canvas-b: #112822;
+  --bg-primary: rgba(20, 32, 29, 0.72);
+  --bg-surface: rgba(24, 38, 35, 0.84);
+  --bg-elevated: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(var(--accent-rgb), 0.28);
+  --border-strong: rgba(var(--accent-rgb), 0.45);
+  --text-primary: #f4f7f6;
+  --text-secondary: #c5d3cf;
+  --text-muted: #8aa099;
+  --accent-soft: rgba(var(--accent-rgb), 0.22);
+  --accent-border: rgba(var(--accent-rgb), 0.48);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 
 * {
@@ -45,7 +55,21 @@
 
 html,
 body {
-  background-color: var(--bg-primary);
+  min-height: 100%;
+  background-color: var(--bg-canvas-a);
+  background-image:
+    radial-gradient(
+      900px circle at 85% 5%,
+      rgba(var(--accent-rgb), 0.14),
+      transparent 55%
+    ),
+    radial-gradient(
+      700px circle at 15% 95%,
+      rgba(var(--accent-rgb), 0.10),
+      transparent 60%
+    ),
+    linear-gradient(135deg, var(--bg-canvas-a) 0%, var(--bg-canvas-b) 100%);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family:
     "Poppins",
@@ -55,8 +79,8 @@ body {
     sans-serif;
   line-height: 1.55;
   transition:
-    background-color 0.22s ease,
-    color 0.22s ease;
+    background-color 0.35s ease,
+    color 0.25s ease;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -82,20 +106,45 @@ textarea {
   border-radius: 9999px;
 }
 
-/* Utility helper classes tied to dynamic CSS variables */
+/* Floating Rich Theme Sidebar (inspired by Emerald / Maroon aesthetic) */
+.theme-sidebar {
+  background: linear-gradient(
+    168deg,
+    var(--sidebar-start) 0%,
+    var(--sidebar-end) 100%
+  );
+  box-shadow:
+    0 16px 40px rgba(var(--accent-rgb), 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background 0.35s ease, box-shadow 0.35s ease;
+}
+
+/* Frosted Glass Surface Cards */
 .surface-card {
   background-color: var(--bg-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.2s ease;
 }
 
 .accent-btn {
-  background-color: var(--accent-color);
+  background: linear-gradient(
+    135deg,
+    var(--sidebar-start) 0%,
+    var(--accent-color) 100%
+  );
   color: var(--accent-contrast);
+  box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.28);
 }
 
 .accent-btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.07);
 }
 
 .accent-soft-badge {
@@ -108,7 +157,7 @@ textarea {
   background-color: var(--bg-primary);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  border-radius: 0.75rem;
+  border-radius: 0.85rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 

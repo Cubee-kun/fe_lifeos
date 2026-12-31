@@ -2,7 +2,17 @@ export type PartnerRole = "partner_a" | "partner_b";
 
 export type ThemeMode = "light" | "dark" | "system";
 
-export type NavKey = "home" | "goals" | "calendar" | "reflect" | "settings";
+export type NavKey =
+  | "home"
+  | "calendar"
+  | "todo"
+  | "goals"
+  | "habits"
+  | "health"
+  | "fitness"
+  | "finance"
+  | "notes"
+  | "settings";
 export type NavIconPrefs = Record<NavKey, string>;
 
 export type ReflectionScope = "personal" | "couple";
@@ -82,6 +92,69 @@ export interface DailyTask {
   dream_tag: DreamTag;
   is_completed: boolean;
   created_at: string;
+}
+
+export interface HabitItem {
+  id: string;
+  user_id: string | null;
+  scope: GoalScope;
+  title: string;
+  dream_tag: DreamTag;
+  target_per_week: number; // 1 - 7
+  completed_dates: string[]; // Array of YYYY-MM-DD
+  created_at: string;
+}
+
+export interface PeriodLog {
+  id: string;
+  user_id: string | null;
+  start_date: string; // YYYY-MM-DD
+  end_date: string | null; // YYYY-MM-DD
+  cycle_length: number; // default 28
+  period_length: number; // default 5
+  flow_level: "ringan" | "sedang" | "deras";
+  pain_level: number; // 0 - 5
+  symptoms: string[];
+  notes: string;
+  created_at: string;
+}
+
+export interface FitnessLog {
+  id: string;
+  user_id: string | null;
+  scope: GoalScope;
+  activity_date: string; // YYYY-MM-DD
+  workout_type: string;
+  title: string;
+  duration_minutes: number;
+  calories: number;
+  intensity: "ringan" | "sedang" | "tinggi";
+  notes: string;
+  created_at: string;
+}
+
+export interface FinanceEntry {
+  id: string;
+  user_id: string | null;
+  scope: GoalScope;
+  entry_date: string; // YYYY-MM-DD
+  type: "income" | "expense";
+  category: string;
+  title: string;
+  amount: number;
+  notes: string;
+  created_at: string;
+}
+
+export interface NoteItem {
+  id: string;
+  user_id: string | null;
+  scope: GoalScope;
+  category: string;
+  title: string;
+  content: string;
+  is_pinned: boolean;
+  updated_at: string;
 }
 
 export interface GoogleCalendarSource {
@@ -258,43 +331,113 @@ export interface ThemePreset {
   name: string;
   hex: string;
   description: string;
+  emoji: string;
+  sidebarStart: string;
+  sidebarEnd: string;
+  lightCanvasA: string;
+  lightCanvasB: string;
+  darkCanvasA: string;
+  darkCanvasB: string;
+  highlight: string;
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
-    id: "sage",
-    name: "Sage Green",
-    hex: "#52796f",
-    description: "Tenang, alami & fokus",
+    id: "emerald",
+    name: "Hijau Emerald",
+    hex: "#1f6a56",
+    description: "Botanical forest tenang",
+    emoji: "🌿",
+    sidebarStart: "#2a6052",
+    sidebarEnd: "#153b32",
+    lightCanvasA: "#f4f6ea",
+    lightCanvasB: "#dfece5",
+    darkCanvasA: "#0b1a16",
+    darkCanvasB: "#112822",
+    highlight: "#e5d3a3",
   },
   {
-    id: "rose",
-    name: "Soft Rose",
-    hex: "#e15b84",
-    description: "Hangat, romantis & personal",
+    id: "maroon",
+    name: "Merah Maroon",
+    hex: "#8b1e36",
+    description: "Velvet elegan & hangat",
+    emoji: "🍷",
+    sidebarStart: "#7b1c31",
+    sidebarEnd: "#460d1b",
+    lightCanvasA: "#fbf2f3",
+    lightCanvasB: "#f2dfe3",
+    darkCanvasA: "#190a0e",
+    darkCanvasB: "#291017",
+    highlight: "#f3cdb8",
+  },
+  {
+    id: "sakura",
+    name: "Sakura Rose",
+    hex: "#d64d7d",
+    description: "Manis, lembut & romantis",
+    emoji: "🌸",
+    sidebarStart: "#b53966",
+    sidebarEnd: "#6f1d3d",
+    lightCanvasA: "#fff5f8",
+    lightCanvasB: "#fce3ec",
+    darkCanvasA: "#1c0d14",
+    darkCanvasB: "#2c1420",
+    highlight: "#ffd6e5",
   },
   {
     id: "ocean",
-    name: "Ocean Blue",
-    hex: "#0284c7",
-    description: "Segar, jernih & produktif",
+    name: "Ocean Deep",
+    hex: "#146394",
+    description: "Segar, jernih & fokus",
+    emoji: "🌊",
+    sidebarStart: "#165985",
+    sidebarEnd: "#0a304d",
+    lightCanvasA: "#f0f7fc",
+    lightCanvasB: "#dcebf7",
+    darkCanvasA: "#091520",
+    darkCanvasB: "#0f2436",
+    highlight: "#b6e1fa",
   },
   {
     id: "lavender",
-    name: "Lavender",
-    hex: "#6366f1",
-    description: "Kreatif, modern & elegan",
+    name: "Royal Lavender",
+    hex: "#6149c4",
+    description: "Dreamy & kreatif",
+    emoji: "🪻",
+    sidebarStart: "#503ba8",
+    sidebarEnd: "#2b1e63",
+    lightCanvasA: "#f6f4ff",
+    lightCanvasB: "#e6e0fb",
+    darkCanvasA: "#110e21",
+    darkCanvasB: "#1d1638",
+    highlight: "#dcd4ff",
   },
   {
-    id: "amber",
-    name: "Warm Amber",
-    hex: "#d97706",
-    description: "Berenergi & penuh semangat",
+    id: "autumn",
+    name: "Autumn Amber",
+    hex: "#b45a1c",
+    description: "Hangat ala jurnal kopi",
+    emoji: "🍁",
+    sidebarStart: "#8f4514",
+    sidebarEnd: "#4f2308",
+    lightCanvasA: "#fcf7ef",
+    lightCanvasB: "#f3e5d1",
+    darkCanvasA: "#1a110a",
+    darkCanvasB: "#2b1b0f",
+    highlight: "#f7d7aa",
   },
   {
-    id: "monochrome",
-    name: "Monochrome",
-    hex: "#475569",
-    description: "Minimalis ala Notion",
+    id: "midnight",
+    name: "Midnight Slate",
+    hex: "#334155",
+    description: "Minimalis modern",
+    emoji: "🌙",
+    sidebarStart: "#273449",
+    sidebarEnd: "#0f172a",
+    lightCanvasA: "#f8fafc",
+    lightCanvasB: "#e9eff6",
+    darkCanvasA: "#090e18",
+    darkCanvasB: "#131c2e",
+    highlight: "#cbd5e1",
   },
 ];

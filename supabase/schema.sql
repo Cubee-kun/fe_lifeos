@@ -75,7 +75,7 @@ create table if not exists public.calendar_events (
   created_at timestamptz not null default now()
 );
 
--- 5b. Tabel daily_tasks (Tasklist & Checkbox Harian)
+-- 5b. Tabel daily_tasks (Tasklist & Checkbox Harian / To-do)
 create table if not exists public.daily_tasks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.profiles (id) on delete set null,
@@ -88,6 +88,74 @@ create table if not exists public.daily_tasks (
   created_at timestamptz not null default now()
 );
 
+-- 5c. Tabel habits (Habit Tracker)
+create table if not exists public.habits (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'me',
+  title text not null,
+  dream_tag text not null check (dream_tag in ('D', 'R', 'E', 'A', 'M')) default 'R',
+  target_per_week integer not null default 5 check (target_per_week >= 1 and target_per_week <= 7),
+  completed_dates jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- 5d. Tabel period_logs (Health — Jadwal Menstruasi & Gejala)
+create table if not exists public.period_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  start_date date not null,
+  end_date date,
+  cycle_length integer not null default 28,
+  period_length integer not null default 5,
+  flow_level text not null check (flow_level in ('ringan', 'sedang', 'deras')) default 'sedang',
+  pain_level integer not null default 1 check (pain_level >= 0 and pain_level <= 5),
+  symptoms jsonb not null default '[]'::jsonb,
+  notes text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- 5e. Tabel fitness_logs (Fitness & Olahraga)
+create table if not exists public.fitness_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'me',
+  activity_date date not null default current_date,
+  workout_type text not null default 'Lari',
+  title text not null,
+  duration_minutes integer not null default 30,
+  calories integer not null default 180,
+  intensity text not null check (intensity in ('ringan', 'sedang', 'tinggi')) default 'sedang',
+  notes text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- 5f. Tabel finance_entries (Keuangan & Tabungan)
+create table if not exists public.finance_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'couple',
+  entry_date date not null default current_date,
+  type text not null check (type in ('income', 'expense')) default 'expense',
+  category text not null default 'Makan & Date',
+  title text not null,
+  amount numeric not null default 0,
+  notes text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- 5g. Tabel notes (Catatan & Jurnal)
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  scope text not null check (scope in ('me', 'partner', 'couple')) default 'me',
+  category text not null default 'Umum',
+  title text not null,
+  content text not null default '',
+  is_pinned boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
 -- 6. Hak Akses (GRANT) untuk role authenticated & anon
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.profiles to authenticated;
@@ -95,6 +163,11 @@ grant select, insert, update, delete on table public.reflections_2026 to authent
 grant select, insert, update, delete on table public.goals to authenticated;
 grant select, insert, update, delete on table public.calendar_events to authenticated;
 grant select, insert, update, delete on table public.daily_tasks to authenticated;
+grant select, insert, update, delete on table public.habits to authenticated;
+grant select, insert, update, delete on table public.period_logs to authenticated;
+grant select, insert, update, delete on table public.fitness_logs to authenticated;
+grant select, insert, update, delete on table public.finance_entries to authenticated;
+grant select, insert, update, delete on table public.notes to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.is_whitelisted_couple() to authenticated;
 
@@ -104,6 +177,11 @@ alter table public.reflections_2026 enable row level security;
 alter table public.goals enable row level security;
 alter table public.calendar_events enable row level security;
 alter table public.daily_tasks enable row level security;
+alter table public.habits enable row level security;
+alter table public.period_logs enable row level security;
+alter table public.fitness_logs enable row level security;
+alter table public.finance_entries enable row level security;
+alter table public.notes enable row level security;
 
 -- 8. Kebijakan RLS Whitelist Pasangan
 drop policy if exists "Couple whitelist full access on profiles" on public.profiles;
@@ -137,6 +215,41 @@ create policy "Couple whitelist full access on calendar_events"
 drop policy if exists "Couple whitelist full access on daily_tasks" on public.daily_tasks;
 create policy "Couple whitelist full access on daily_tasks"
   on public.daily_tasks for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on habits" on public.habits;
+create policy "Couple whitelist full access on habits"
+  on public.habits for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on period_logs" on public.period_logs;
+create policy "Couple whitelist full access on period_logs"
+  on public.period_logs for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on fitness_logs" on public.fitness_logs;
+create policy "Couple whitelist full access on fitness_logs"
+  on public.fitness_logs for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on finance_entries" on public.finance_entries;
+create policy "Couple whitelist full access on finance_entries"
+  on public.finance_entries for all
+  to authenticated
+  using (public.is_whitelisted_couple())
+  with check (public.is_whitelisted_couple());
+
+drop policy if exists "Couple whitelist full access on notes" on public.notes;
+create policy "Couple whitelist full access on notes"
+  on public.notes for all
   to authenticated
   using (public.is_whitelisted_couple())
   with check (public.is_whitelisted_couple());
