@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useLifeOs, type QuickScopeFilter } from "@/context/LifeOsContext";
 import { NavIconView } from "./NavIconView";
+import { ThemeBackdrop } from "./ThemeBackdrop";
 import { THEME_PRESETS, type NavKey } from "@/types/lifeos";
 import { LoginScreen } from "./LoginScreen";
 import { GoalFormModal } from "./GoalFormModal";
@@ -135,25 +136,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip md:flex-row">
-      {/* Subtle Ambient Botanical/Organic Decorative Accents (Adapts to Active Theme) */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 320 320"
-        className="pointer-events-none fixed top-0 right-0 z-0 h-64 w-64 opacity-[0.13] transition-colors duration-500 sm:h-80 sm:w-80"
-        style={{ color: "var(--accent-color)" }}
-      >
-        <path
-          fill="currentColor"
-          d="M320 0v145c-44-10-86-38-115-78-22-30-35-48-68-67H320z"
-        />
-        <path
-          fill="currentColor"
-          opacity="0.55"
-          d="M320 38c-52 8-95 45-120 96 42-12 86-6 120 18V38z"
-        />
-        <circle cx="255" cy="185" r="24" fill="currentColor" opacity="0.28" />
-        <circle cx="288" cy="222" r="12" fill="currentColor" opacity="0.35" />
-      </svg>
+      {/* Interactive 3D Scenic Wallpaper + Theme-Matched Falling Petals & Particles */}
+      <ThemeBackdrop
+        accentColor={currentUser.accent_color}
+        resolvedTheme={resolvedTheme}
+      />
 
       {/* ================= DESKTOP FLOATING THEME SIDEBAR (>= 768px) ================= */}
       <div
@@ -330,7 +317,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             : "opacity-85 hover:opacity-100"
                         }`}
                         style={{
-                          background: `linear-gradient(135deg, ${preset.lightCanvasB} 0%, ${preset.hex} 100%)`,
+                          backgroundImage: `url(${preset.wallpaper})`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
                         }}
                       >
                         <span>{preset.emoji}</span>

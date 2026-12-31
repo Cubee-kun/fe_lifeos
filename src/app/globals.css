@@ -166,3 +166,64 @@ textarea {
   border-color: var(--accent-color);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+
+/* ================= AMBIENT 3D SCENE ANIMATIONS ================= */
+@keyframes lifeos-petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(0.85);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(-48px, 48vh, 0) rotate(175deg) scale(1);
+    opacity: 0.82;
+  }
+  88% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-96px, 108vh, 0) rotate(360deg) scale(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes lifeos-float-glow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(14px, -24px, 0) scale(1.2);
+    opacity: 0.78;
+  }
+}
+
+@keyframes lifeos-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+}
+
+.animate-petal-fall {
+  animation: lifeos-petal-fall linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-float-glow {
+  animation: lifeos-float-glow ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-twinkle {
+  animation: lifeos-twinkle ease-in-out infinite;
+  will-change: transform, opacity;
+}

@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NavIconView } from "@/components/NavIconView";
+import {
+  is3dBackdropEnabled,
+  set3dBackdropEnabled,
+} from "@/components/ThemeBackdrop";
 import { useLifeOs } from "@/context/LifeOsContext";
 import {
   THEME_PRESETS,
@@ -53,7 +57,12 @@ function SettingsContent() {
   );
   const [activeIconTab, setActiveIconTab] = useState<NavKey>("home");
   const [customEmojiInput, setCustomEmojiInput] = useState("");
+  const [enable3dBg, setEnable3dBg] = useState(true);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setEnable3dBg(is3dBackdropEnabled());
+  }, []);
 
   useEffect(() => {
     if (currentUser?.display_name) {
@@ -237,24 +246,48 @@ function SettingsContent() {
 
           {/* 2. Preset Color Palette + Custom Color Picker */}
           <section className="surface-card rounded-3xl p-5 sm:p-6">
-            <div className="flex items-center gap-2">
-              <Palette
-                className="h-4.5 w-4.5"
-                style={{ color: "var(--accent-color)" }}
-              />
-              <h2
-                className="text-sm font-extrabold"
-                style={{ color: "var(--text-primary)" }}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Palette
+                  className="h-4.5 w-4.5"
+                  style={{ color: "var(--accent-color)" }}
+                />
+                <h2
+                  className="text-sm font-bold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Tema 3D Interaktif &amp; Warna Aksen
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !enable3dBg;
+                  setEnable3dBg(next);
+                  set3dBackdropEnabled(next);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition"
+                style={{
+                  backgroundColor: enable3dBg
+                    ? "var(--accent-soft)"
+                    : "var(--bg-elevated)",
+                  color: enable3dBg
+                    ? "var(--accent-color)"
+                    : "var(--text-muted)",
+                  border: `1px solid ${enable3dBg ? "var(--accent-border)" : "var(--border-subtle)"}`,
+                }}
               >
-                Palet Warna &amp; Custom Color Picker
-              </h2>
+                <Sparkles className="h-3 w-3" />
+                <span>Background 3D: {enable3dBg ? "Aktif" : "Mati"}</span>
+              </button>
             </div>
             <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
-              Ubah seluruh suasana sidebar, kanvas latar belakang, tombol, dan
-              progress bar secara interaktif.
+              Tiap tema menghadirkan ilustrasi latar 3D tematik (danau teratai &amp;
+              kodok, pohon sakura berguguran, dll.) + animasi halus.
             </p>
 
-            {/* 7 Interactive Atmospheric Theme Presets */}
+            {/* 7 Interactive Atmospheric 3D Theme Presets */}
             <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {THEME_PRESETS.map((preset) => {
                 const active =
@@ -271,15 +304,16 @@ function SettingsContent() {
                       border: `2px solid ${active ? preset.hex : "var(--border-subtle)"}`,
                     }}
                   >
-                    {/* Mini Atmospheric Sidebar + Canvas Preview */}
+                    {/* Mini 3D Wallpaper + Sidebar Preview */}
                     <div
-                      className="flex h-14 w-full items-center gap-1.5 p-2"
+                      className="relative flex h-20 w-full items-center gap-1.5 bg-cover bg-right p-2"
                       style={{
-                        background: `linear-gradient(135deg, ${preset.lightCanvasA} 0%, ${preset.lightCanvasB} 100%)`,
+                        backgroundImage: `url(${preset.wallpaper})`,
+                        backgroundColor: preset.lightCanvasB,
                       }}
                     >
                       <div
-                        className="flex h-full w-10 flex-col justify-between rounded-lg p-1.5 shadow-xs"
+                        className="flex h-full w-10 flex-col justify-between rounded-lg p-1.5 shadow-sm"
                         style={{
                           background: `linear-gradient(168deg, ${preset.sidebarStart} 0%, ${preset.sidebarEnd} 100%)`,
                         }}
@@ -289,16 +323,18 @@ function SettingsContent() {
                         <div className="h-1 w-5 rounded-full bg-white/40" />
                       </div>
                       <div className="flex flex-1 flex-col gap-1">
-                        <div className="h-3 w-12 rounded-md bg-white/85 shadow-2xs" />
+                        <div className="h-3 w-12 rounded-md bg-white/85 backdrop-blur-xs" />
                         <div className="flex gap-1">
-                          <div className="h-4 flex-1 rounded-md bg-white/85" />
+                          <div className="h-5 flex-1 rounded-md bg-white/80 backdrop-blur-xs" />
                           <div
-                            className="h-4 w-5 rounded-md"
+                            className="h-5 w-6 rounded-md shadow-xs"
                             style={{ backgroundColor: preset.hex }}
                           />
                         </div>
                       </div>
-                      <span className="text-base">{preset.emoji}</span>
+                      <span className="absolute top-1.5 right-2 text-sm drop-shadow-xs">
+                        {preset.emoji}
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 px-3 py-2">
