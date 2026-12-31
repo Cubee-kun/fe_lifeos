@@ -162,8 +162,8 @@ function HomeDashboardContent() {
           {(
             [
               { id: "all", label: "Semua" },
-              { id: "me", label: "Aku" },
-              { id: "partner", label: "Kamu" },
+              { id: "me", label: "Aslam" },
+              { id: "partner", label: "Bela" },
               { id: "couple", label: "Kita" },
             ] as const
           ).map((item) => {
@@ -581,8 +581,8 @@ function HomeDashboardContent() {
                           {goal.scope === "couple"
                             ? "Kita"
                             : goal.scope === "me"
-                              ? "Milikku"
-                              : "Milikmu"}
+                              ? "Aslam"
+                              : "Bela"}
                         </span>
                       </div>
                     </div>

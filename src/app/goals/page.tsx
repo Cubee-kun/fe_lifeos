@@ -170,8 +170,8 @@ function GoalsRoadmapContent() {
             {(
               [
                 { id: "all", label: "Semua" },
-                { id: "me", label: "Milikku" },
-                { id: "partner", label: "Milikmu" },
+                { id: "me", label: "Aslam" },
+                { id: "partner", label: "Bela" },
                 { id: "couple", label: "Kita" },
               ] as { id: QuickScopeFilter; label: string }[]
             ).map((s) => {
@@ -345,8 +345,8 @@ function GoalsRoadmapContent() {
                       {goal.scope === "couple"
                         ? "Kita"
                         : goal.scope === "me"
-                          ? "Milikku"
-                          : "Milikmu"}
+                          ? "Aslam"
+                          : "Bela"}
                     </span>
                   </div>
 

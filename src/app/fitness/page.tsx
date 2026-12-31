@@ -329,8 +329,8 @@ function FitnessContent() {
               <div className="grid grid-cols-3 gap-1">
                 {(
                   [
-                    { id: "me", label: "Aku" },
-                    { id: "partner", label: "Kamu" },
+                    { id: "me", label: "Aslam" },
+                    { id: "partner", label: "Bela" },
                     { id: "couple", label: "Kita" },
                   ] as const
                 ).map((s) => {

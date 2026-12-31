@@ -219,8 +219,8 @@ export function GoalFormModal({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: "me", label: "Milikku" },
-                    { id: "partner", label: "Milikmu" },
+                    { id: "me", label: "Aslam" },
+                    { id: "partner", label: "Bela" },
                     { id: "couple", label: "Kita" },
                   ] as const
                 ).map((item) => {

@@ -232,8 +232,8 @@ export function DailyTasklistCard() {
           <div className="flex items-center gap-1">
             {(
               [
-                { id: "me", label: "Aku" },
-                { id: "partner", label: "Kamu" },
+                { id: "me", label: "Aslam" },
+                { id: "partner", label: "Bela" },
                 { id: "couple", label: "Kita" },
               ] as const
             ).map((opt) => {
@@ -390,8 +390,8 @@ export function DailyTasklistCard() {
                       {task.scope === "couple"
                         ? "Kita"
                         : task.scope === "me"
-                          ? "Aku"
-                          : "Kamu"}
+                          ? "Aslam"
+                          : "Bela"}
                     </span>
                   </div>
                 </div>

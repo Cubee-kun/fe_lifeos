@@ -63,8 +63,8 @@ const SCOPE_OPTIONS: {
   icon: typeof Users;
 }[] = [
   { id: "all", label: "Semua", icon: Users },
-  { id: "me", label: "Aku", icon: User },
-  { id: "partner", label: "Kamu", icon: Heart },
+  { id: "me", label: "Aslam", icon: User },
+  { id: "partner", label: "Bela", icon: Heart },
   { id: "couple", label: "Kita", icon: Users },
 ];
 
@@ -214,15 +214,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </p>
                     <p className="truncate text-[10px] text-white/65">
                       {currentUser.role === "partner_a"
-                        ? "Partner A · DREAM"
-                        : "Partner B · DREAM"}
+                        ? "Aslam · DREAM"
+                        : "Bela · DREAM"}
                     </p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Quick Scope Filter (Semua / Aku / Kamu / Kita) */}
+            {/* Quick Scope Filter (Semua / Aslam / Bela / Kita) */}
             {!isCollapsed && (
               <div className="grid grid-cols-4 gap-1 rounded-2xl bg-black/15 p-1">
                 {SCOPE_OPTIONS.map((opt) => {

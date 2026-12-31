@@ -51,6 +51,16 @@ import {
 export type QuickScopeFilter = "all" | GoalScope;
 export type ThemeSaveStatus = "idle" | "saving" | "saved" | "error";
 
+function resolvePartnerRole(
+  email?: string | null,
+  fallback?: PartnerRole
+): PartnerRole {
+  const lower = (email ?? "").toLowerCase();
+  if (lower.includes("bela")) return "partner_b";
+  if (lower.includes("aslam")) return "partner_a";
+  return fallback ?? "partner_a";
+}
+
 interface LifeOsContextValue {
   // Auth & Environment
   isLoading: boolean;
@@ -258,10 +268,13 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
       setReflections(
         (reflectionsRes.data as Reflection2026[]).map((r) => {
           const author = profileMap.get(r.user_id);
+          const resolvedRole = resolvePartnerRole(author?.email, author?.role);
           return {
             ...r,
-            author_name: author?.display_name ?? "Partner",
-            author_role: author?.role ?? "partner_a",
+            author_name:
+              author?.display_name ??
+              (resolvedRole === "partner_b" ? "Bela" : "Aslam"),
+            author_role: resolvedRole,
           };
         })
       );
@@ -449,6 +462,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           );
           profile = {
             ...dbProfile,
+            role: resolvePartnerRole(dbProfile.email || email, dbProfile.role),
             theme_mode:
               dbProfile.theme_mode || localCachedTheme?.theme_mode || "system",
             accent_color: normalizeHex(
@@ -465,8 +479,10 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
           const { count } = await sb
             .from("profiles")
             .select("*", { count: "exact", head: true });
-          const assignedRole: PartnerRole =
-            (count ?? 0) === 0 ? "partner_a" : "partner_b";
+          const assignedRole: PartnerRole = resolvePartnerRole(
+            email,
+            (count ?? 0) === 0 ? "partner_a" : "partner_b"
+          );
 
           const defaultAccent =
             localCachedTheme?.accent_color ??
@@ -827,7 +843,7 @@ export function LifeOsProvider({ children }: { children: React.ReactNode }) {
             : `ref-${Date.now()}`,
         user_id: activeUser.id,
         author_name: activeUser.display_name,
-        author_role: activeUser.role,
+        author_role: resolvePartnerRole(activeUser.email, activeUser.role),
         updated_at: new Date().toISOString(),
       };
 

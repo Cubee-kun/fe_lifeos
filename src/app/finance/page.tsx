@@ -337,8 +337,8 @@ function FinanceContent() {
               <div className="grid grid-cols-3 gap-1">
                 {(
                   [
-                    { id: "me", label: "Aku" },
-                    { id: "partner", label: "Kamu" },
+                    { id: "me", label: "Aslam" },
+                    { id: "partner", label: "Bela" },
                     { id: "couple", label: "Kita" },
                   ] as const
                 ).map((s) => {
@@ -499,8 +499,8 @@ function FinanceContent() {
                           {item.scope === "couple"
                             ? "Kita"
                             : item.scope === "me"
-                              ? "Aku"
-                              : "Kamu"}
+                              ? "Aslam"
+                              : "Bela"}
                         </p>
                       </div>
 

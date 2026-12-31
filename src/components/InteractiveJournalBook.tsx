@@ -746,8 +746,8 @@ export function InteractiveJournalBook({
                   onChange={(e) => setScope(e.target.value as GoalScope)}
                   className="cursor-pointer rounded-lg border border-amber-900/15 bg-amber-50/80 px-2 py-0.5 text-[11px] font-bold text-stone-700 focus:outline-none"
                 >
-                  <option value="me">Aku</option>
-                  <option value="partner">Kamu</option>
+                  <option value="me">Aslam</option>
+                  <option value="partner">Bela</option>
                   <option value="couple">Kita</option>
                 </select>
               </div>

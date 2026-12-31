@@ -193,7 +193,6 @@ function FormattedReflectionContent({
 
 function Reflect2026Content() {
   const {
-    currentUser,
     reflections,
     addReflection,
     updateReflection,
@@ -482,7 +481,6 @@ function Reflect2026Content() {
 
   const renderReflectionCard = (item: Reflection2026) => {
     const meta = REFLECTION_CATEGORY_META[item.category];
-    const isMine = currentUser?.id === item.user_id;
 
     return (
       <div
@@ -544,7 +542,8 @@ function Reflect2026Content() {
           }}
         >
           <span className="font-semibold">
-            {item.author_name || (isMine ? "Aku" : "Pasangan")}
+            {item.author_name ||
+              (item.author_role === "partner_b" ? "Bela" : "Aslam")}
           </span>
           <span>
             {new Date(item.updated_at).toLocaleDateString("id-ID", {
@@ -815,9 +814,9 @@ function Reflect2026Content() {
         </div>
       </div>
 
-      {/* Split View: Refleksi Pribadi Berdampingan (Partner A vs Partner B) */}
+      {/* Split View: Refleksi Pribadi Berdampingan (Aslam vs Bela) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Partner A Column */}
+        {/* Aslam Column */}
         <section className="surface-card rounded-3xl p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -829,10 +828,10 @@ function Reflect2026Content() {
                   className="text-sm font-extrabold"
                   style={{ color: "var(--text-primary)" }}
                 >
-                  Refleksi Partner A (Aku)
+                  Refleksi Aslam
                 </h2>
                 <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Catatan pribadi perjalanan 2026
+                  Catatan pribadi perjalanan 2026 Aslam
                 </p>
               </div>
             </div>
@@ -867,7 +866,7 @@ function Reflect2026Content() {
           </div>
         </section>
 
-        {/* Partner B Column */}
+        {/* Bela Column */}
         <section className="surface-card rounded-3xl p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -879,10 +878,10 @@ function Reflect2026Content() {
                   className="text-sm font-extrabold"
                   style={{ color: "var(--text-primary)" }}
                 >
-                  Refleksi Partner B (Kamu)
+                  Refleksi Bela
                 </h2>
                 <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Perspektif &amp; pembelajaran pasangan
+                  Catatan pribadi perjalanan 2026 Bela
                 </p>
               </div>
             </div>
@@ -1019,8 +1018,8 @@ function Reflect2026Content() {
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { id: "personal", label: "Pribadi (Aku / Kamu)" },
-                      { id: "couple", label: "Kita Bersama (Couple)" },
+                      { id: "personal", label: "Pribadi (Aslam / Bela)" },
+                      { id: "couple", label: "Kita Bersama (Aslam & Bela)" },
                     ] as const
                   ).map((opt) => {
                     const active = scope === opt.id;

@@ -161,8 +161,8 @@ function HabitsContent() {
             <div className="flex items-center gap-1">
               {(
                 [
-                  { id: "me", label: "Aku" },
-                  { id: "partner", label: "Kamu" },
+                  { id: "me", label: "Aslam" },
+                  { id: "partner", label: "Bela" },
                   { id: "couple", label: "Kita" },
                 ] as const
               ).map((opt) => {
@@ -296,8 +296,8 @@ function HabitsContent() {
                         {habit.scope === "couple"
                           ? "Kita"
                           : habit.scope === "me"
-                            ? "Aku"
-                            : "Kamu"}
+                            ? "Aslam"
+                            : "Bela"}
                       </span>
                     </div>
                     <h3
